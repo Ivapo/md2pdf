@@ -2,6 +2,68 @@
 
 Append-only. One heading per round, newest first.
 
+### Round 2 — Phase 21 only — 2026-12-27 — the same generalist, resumed with the author's changelog — **READY (converged)**
+
+Verdict: `READY`, zero blocking. Phase 21's `reviewed` is set to 2026-12-27. A confirming
+round: round 1 was already `READY`, and its ten points had gone in. The reviewer ran the
+changed documents of cases (3) and (4) again: the right look passes in all ten configurations,
+and the wrong look of N2 below now fails in all ten. Two wording slips, both corrected.
+
+### Round 1 — Phase 21 only — 2026-12-27 — one fresh generalist with repo access — **READY**
+
+Round 0: the phase produces the observable. `paragraphs: indented` changes the typeset PDF in
+every look. It is the right thing to build because the author asked for it, saw the pages of
+all five looks and chose the names. Only whether it can be built as written was under review.
+
+**Before the round** the author compared the draft with the built Phases 19 and 20 and rewrote
+the phase. The draft had two rules where notes need a third, a case that skipped the pairs
+which fell on two pages, a case that held only for an abstract of one paragraph, no case for
+a second paragraph inside anything, for a title block, a floating diagram or the line at the
+top, no case by eye, no sweep, the figures of an older text, and a scope line that Phase 19
+had built already. **Rule (c) and cases (3) and (7) were added then**: the review made them,
+not the prototype.
+
+**Measured by the author before the round**, on a copy of `16e4816` with the prototype's rules,
+and then with the phase's three:
+- Forty documents, each one block or a pair of blocks between paragraphs, in five looks at
+  one and two columns under both values. Everything keeps its gap but two blocks of code in a
+  row, which part by 1.2pt, 1.65pt and 1.72pt. Recorded in the phase as a known cost.
+- A note without rule (c): its second paragraph stands 11.12pt, 13.63pt and 12.70pt under the
+  first in the article, the press release and the chapter looks, where its own lines are 9.85pt,
+  10.83pt and 10.83pt apart. Code in it moves from 10.8pt to 12pt under the article: today
+  the larger gap there is the code's own and not the text's 10.2pt.
+- The gate of cases (2) to (4) as a script. The phase's rules pass it. Fourteen looks made
+  wrong on purpose fail it: the prototype's two rules, a plain `set par`, no rule for
+  code, a `set block` for code, a plain `set` inside the note, an indent on
+  every paragraph, of 1em and of a fixed 15pt, the gap kept, the gap at zero, the rules on
+  under `spaced`, the chapter looks and the press release left out, the keywords line as a paragraph,
+  and the paragraph setting closed at the reference list.
+- Case (5), in two target directories: 88 files, 167 runs, 136 PDFs and 31 refusals on each side,
+  and the six runs of `samples/book/book.md`. All 173 agree. The old build refused the key and
+  the new one accepted it. The one stand-in image was `fig#2.png`.
+- `samples/book/book.md` under the article and the press release with the key has every word
+  where the pages the author chose have it. With the key it runs to 7, 10, 14, 14 and 14 pages
+  in the five looks, and the showcase to 6; without it to 8, 10, 14, 14 and 14, and 7.
+- The three documents of `novel_and_thesis_are_drawn_to_the_values`, in the three chapter looks at
+  one and two columns: every row that test reads stands at the same place under both values.
+  Case (4) asks it of all five looks and needs no table of numbers.
+- **Not run: the test suite on that copy.** Other work held the machine. Prediction 1 rests on
+  the prototype, where the suite passed, and on a search of today's files, which finds 36 goldens
+  and the two tests that quote the end of the line.
+
+Non-blocking, all ten accepted:
+- N1: case (2) says that a page number stays where it is. As worded, a right build failed it.
+- **N2: a plain `set par` inside the note passed cases (2) to (4)**, while a list, a table and an
+  equation in a note closed up by 5.6pt to 6.1pt. The note of case (3) gains a loose list.
+- N3: a quote has a gap of its own in Typst, so a plain `set par` does not close it.
+- N4: `collect_marks` panics on a shape that is not a level line, and a test counts marks.
+- N5 and N6: four sentences the sweep cannot find, and two counts.
+- N7 and N10: where rule (c) stands in `chapters.typ`, and how the condition is written.
+- N8 and N9: case (4) gains a document with a title block and one paragraph, and says what
+  its author-date document holds.
+
+The phase is one plan-mode pass. Nothing was rejected.
+
 ### Implementation note — Phase 20 — 2026-12-27 — the gate held, and every prediction with it
 
 **The gate.** Cases (1) to (3) are `core/src/page_tests.rs`, the two diagram tests in

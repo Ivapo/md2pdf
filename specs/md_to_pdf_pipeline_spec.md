@@ -109,7 +109,7 @@ phases:
     cut: null
     by: null
   - name: "Phase 21 — how paragraphs are set apart"
-    reviewed: null
+    reviewed: 2026-12-27
     shipped: null
     cut: null
     by: null
@@ -3884,7 +3884,8 @@ An opening is drawn inside its heading, where `show heading: set block(above: 1.
 *Produces the observable: yes — `paragraphs: indented` sets the first line of a paragraph
 in and closes the gap above it, in every look.*
 
-**Drafted 2026-12-27**, at the author's request, for all five looks.
+**Drafted 2026-12-27**, at the author's request, for all five looks. Rewritten the same day
+against the built Phases 19 and 20, before its review.
 
 - **Step 0.** Yes: a new key and its default. **Step 1.** It contradicts nothing. The
   default is what every look does today. **Step 2.** The frontmatter schema, which this
@@ -3896,7 +3897,7 @@ sees, and none of them names a Typst parameter. Under `indented`, the first para
 heading is not set in, as in printed books.
 
 - **Scope: the key.** `core/src/frontmatter.rs` gains `Paragraphs`, on `Equations`' shape,
-  and `core/src/emit.rs:header` a tenth argument, `paragraphs: "spaced"`.
+  and `core/src/emit.rs:header` a tenth argument, `paragraphs: "spaced"`, after `citations`.
 
   **It is an argument and not a line of its own**, so it moves every golden file, by
   exactly that text at the end of the `#show` line. The alternative, naming it only when
@@ -3904,81 +3905,181 @@ heading is not set in, as in printed books.
   call for a reason `header` records: a look that lacks one fails on every document, not
   on the first one that asks.
 
-- **Scope: the looks.** Two rules in each of `template.typ`, `press-release.typ` and
-  `chapters.typ`, both conditional on `indented`, so that under `spaced` nothing is set at
-  all:
+- **Scope: the looks.** Three rules in each of `template.typ`, `press-release.typ` and
+  `chapters.typ`, all conditional on `indented`, so that under `spaced` nothing is set at
+  all. `book.typ`, `novel.typ` and `thesis.typ` do not change: their `template` passes every
+  argument on. The condition stands behind the rule, `show par: set par(…) if paragraphs ==
+  "indented"`, because a rule inside an `if` block ends with the block.
 
-  - `show par: set par(first-line-indent: 1.5em, spacing: …)`, the spacing being the look's
-    own leading, so the lines of a page run on evenly.
-  - `show raw.where(block: true): set par(spacing: …)`, at the gap the look's text has
-    today: 12pt, 12.1pt and 12.65pt.
+  | | article | press release | `chapters.typ` |
+  | --- | --- | --- | --- |
+  | (a) `show par: set par(first-line-indent: 1.5em, spacing: …)` | 0.65em | 0.8em | 0.7em |
+  | (b) `show raw.where(block: true): set par(spacing: …)` | 12pt | 12.1pt | 12.65pt |
+  | (c) in `show footnote.entry`, rule (a) with `spacing` alone | 0.5em | 0.5em | 0.5em |
+  | (c) in the same, rule (b) | 10.8pt | 10.45pt | 10.75pt |
 
-  **The first is a `show` rule and not a `set`, and that is the whole of the design.**
-  Typst also takes the gap around a list, a quote, a block of code, a table and an
-  equation, between the items of a loose list, and between two references, from the
-  paragraph setting around them. A plain `set par(spacing: …)` closes all of those, which
-  is not what the author asked for. The prototype tried it first, with the gaps given back
-  one by one, and still moved the reference list and the code. A `show par: set` reaches
-  the paragraph alone.
+  **(a) is a `show` rule and not a `set`, and that is the whole of the design.** Its spacing
+  is the look's own leading, so the lines of a page run on evenly. Typst also takes the gap
+  around a list, a block of code, a table and an equation, between the items of a loose list,
+  and between two references, from the paragraph setting around them. A plain
+  `set par(spacing: …)` closes all of those, which is not what the author asked for. The
+  prototype tried it first, with the gaps given back one by one, and still moved the
+  reference list and the code. A `show par: set` reaches the paragraph alone.
+  A quote has a gap of its own, which neither form moves.
 
-  **The second is there because code sets smaller.** A block's gap is measured in its own
-  type size, so between code and a paragraph the larger of two gaps counts, and until now
-  that was the paragraph's. With the paragraph's closed, 1.2pt would be missing under the
+  **(b) is there because code sets smaller.** A block's gap is measured in its own type
+  size, so between code and a paragraph the larger of two gaps counts, and until now that
+  was the paragraph's. With the paragraph's closed, 1.2pt would be missing under the
   article. The value is the *outer* paragraph setting and not `set block`, because a
   block's own spacing would beat a heading's where code follows one directly.
 
-  In `chapters.typ` the keywords line becomes a block, so that it is not one more paragraph
-  after the abstract.
+  **(c) is there because a note is set in its own size and its own leading**, which Typst
+  makes 0.85em and 0.5em. Without it a second paragraph in a note stands 1.27pt to 2.8pt too
+  low, and code in a note is moved 1.2pt to 1.9pt off its neighbours, because (b) is in
+  points. *The prototype has no such rule.* Both stand inside one
+  `show footnote.entry: it => { …; it }`, so that they are the inner ones and win. In
+  `chapters.typ` that is a rule of its own beside `show footnote.entry: within`, and not a
+  part of `within`, which serves quotes and lists too.
 
-  **What is set in**: a paragraph that follows a paragraph. What follows a heading, a list,
-  a quote, code, a table, an equation or a rule begins at the margin. That is Typst's own
-  rule, taken as it is. It holds inside a quote, an abstract and a list item too.
+  **Known cost: two blocks of code with nothing between them stand further apart**, by 1.2pt
+  under the article, 1.65pt under the press release and 1.72pt in the chapter looks. In a
+  note it is nothing in the first two and 1.46pt in the chapter looks. Today code's own
+  smaller gap counts between them, and no rule on code can see that its neighbour is code too.
 
-- **Predictions**, measured in the prototype.
+  **What is set in**: a paragraph that follows a paragraph. What follows a heading, a title
+  block, a list, a quote, code, a table, an equation, an image, a figure or a rule begins at
+  the margin, and so do the first words of a document and the words that go on after a
+  display equation inside a paragraph. That is Typst's own rule, taken as it is. **It holds
+  inside a quote, an abstract, a list item, a task and a note too**, each at its own size.
 
-  1. **Every golden file moves, by one argument on one line.** In
-     the prototype all 36 moved, and two tests that quote the end of the `#show` line moved
-     with them: `absent_frontmatter_gets_every_default` and
+  **A diagram that floats is not between the two paragraphs around it.** A wide captioned
+  diagram in two columns leaves the text for the top or the foot of the page, so the
+  paragraph after it stands under the one before it, and is set in. Where the same diagram
+  stays in the column, the paragraph after it begins at the margin.
+
+- **Predictions.** The second and the third were measured on 2026-12-27 on a copy of
+  `16e4816`, the code this phase starts from, with the three rules above. The first was
+  measured in the prototype and counted again in the files; the suite was not run on the copy.
+
+  1. **Every golden file moves, by one argument on one line**: all 36. Two tests that quote
+     the end of the `#show` line move with them: `absent_frontmatter_gets_every_default` and
      `author_date_fixture_matches_its_golden_file`.
   2. A document that does not write the key compiles to the same bytes in every look.
-     Measured: the 119 PDFs above are identical, and so is `samples/book/` in the three
-     chapter looks at one and two columns.
-  3. Under `indented`, only the space between two paragraphs and the indent change.
+  3. Under `indented` only three things change: the indent, the space between two
+     paragraphs, and the known cost above.
 
-- **Exit gate:** six cases. (2) to (4) run over five looks at one and two columns.
+- **Exit gate:** seven cases. Cases (2) to (4) are `core/src/page_tests.rs` over all five
+  looks at one and two columns, each document compiled under both values. Positions agree
+  to 0.02pt.
 
   (1) **The goldens.** Every golden changes on its `#show` line alone, and removing
   `, paragraphs: "spaced"` from that line gives the old file back.
 
-  (2) **Set in and closed up.** A document with a paragraph after a heading, a list, a
-  quote, code, an equation, a loose list, a numbered list, a rule, a `##` and a table, and
-  runs of two and three: a paragraph after a paragraph starts 1.5em in and stands one line
-  under it, measured against the pitch of a wrapped line; every other starts at the
-  margin; under `spaced` all start at the margin.
+  (2) **One short document for each block, and every mark on its page compared.** The
+  document is a paragraph that wraps, `Ptwo.`, the block, `Pafter.` and `Plast.`, with no
+  heading and no title. It must fit in one column of one page, and the test fails where it
+  does not, so **no pair is ever skipped**. The blocks:
 
-  (3) **Everything else keeps its gap.** In the same document, the distance on either side
-  of each of those blocks, and between two loose items, is the same under both values, to
-  0.01pt.
+  - a `##`, a `###`, a rule, a quote, a table, an equation, a block of code, an image, a
+    diagram; a captioned table, listing, image and diagram, and a group;
+  - a bullet list, a numbered list and a task list, each tight and loose;
+  - a `##` and then code, code and then a `##`, code and then a list, and code twice;
+  - a quote, a loose bullet item, a loose numbered item and a loose task, each holding two
+    paragraphs, and each of the quote, the bullet item and the task again with code between
+    the two;
+  - a paragraph with a display equation in its middle.
 
-  (4) **What a look sets for itself does not move.** The title, the abstract, the keywords
-  and a reference list of two entries have the same lines at the same places under both.
+  Under `spaced` every paragraph of the text stands at the margin. Under `indented` the page
+  is the same page but for this: a paragraph that follows a paragraph starts 1.5em further
+  in, and it and everything below it stand higher by the gap that closed, which leaves it
+  exactly one line under the last, by the pitch of the wrapped paragraph. The page number of
+  a chapter look stays where it is. `Pafter.` moves in only after the paragraph with the
+  equation. Code twice stands apart by the known cost and no more.
 
-  (5) **The old documents do not move.** Phase 19's case (7), against Phase 20's commit,
-  over `tests/fixtures/` and `samples/`, `samples/book/` in all three looks among them.
-  Here it is the only proof: both old look files change.
+  **The list marks, the task boxes, the images and the lines of a table are among the marks
+  compared.** `core/src/page_tests.rs:collect_marks` cannot read them today: it passes over an
+  image and panics on a shape that is not a level line. A new kind of mark is told apart from
+  a rule, because `novel_and_thesis_are_drawn_to_the_values` counts every mark without words as
+  one.
 
-  (6) A value outside the two is an error that names the key, its line and both values.
-  `every_bundled_template_meets_the_call_contract` gains `paragraphs` and
-  `first-line-indent`.
+  (3) **Notes, abstracts and a floating diagram**, where the page moves in more than one place.
+  - A note: a paragraph that wraps, `Ntwo.`, code, `Nthree.`, `Nfour.`, a loose list of two
+    items, and `Nfive.` at the end. `Ntwo.` and `Nfour.` are set in by 1.5em of the note's
+    type and stand one of the note's own lines under the one before. The code, the list and its two items keep
+    their distances, and what follows the code or the list begins at the note's margin. The
+    list is what a plain `set par` inside the note shows at.
+  - An abstract of three paragraphs, the first of which wraps. The second and third are set
+    in by 1.5em of the abstract's type and stand one of its lines apart. The first paragraph
+    of the text begins at the margin.
+  - The diagram of `tests/fixtures/diagrams_er.md` between two paragraphs. In the three
+    chapter looks at two columns it floats and the paragraph after it is set in, one line
+    under the one before; in the other seven that paragraph begins at the margin.
 
-- **Close-out.** `README.md`: the key joins the frontmatter example and gets a paragraph
-  beside `equations`; "eleven keys" and "nine" become twelve and ten; the contract's list
-  of arguments gains it. `rules/pipeline.md`: the schema, the call's ten arguments, and the
-  blocks that keep their gap. `samples/showcase/`, which says it carries every key, gains
-  the key at its default, in the file and in both sentences that count. The module comment
-  of `frontmatter.rs` counts too. **Letur:** a debt named there: its copies of the samples
-  and any list of keys it shows. **Commit plan: two commits, one push**:
-  `feat(mpdf-001)` with the goldens and the README, then `spec(mpdf-001)`.
+  (4) **What a look sets for itself does not move.** Four documents in which no paragraph
+  follows a paragraph, so the two values must give **the same marks at the same places on
+  every page**. All have a title, two authors with markers, two affiliations, a date and
+  `headings: 1`, and all but the last cite a source. This is where the title page, the openings,
+  the line at the top and the reference list are held, in `book` too.
+  - An abstract of one paragraph, then keywords, then `# One` with **one paragraph longer
+    than a page**, and `# Two`. In the chapter looks it has five pages or more, so a page has
+    a line at its top.
+  - Keywords, then the abstract, then a paragraph before `# One`.
+  - `citations: author-date`, then `# One` with one paragraph that cites three sources.
+  - The title block and one paragraph, and nothing else.
+
+  (5) **The old documents do not move.** Phase 19's case (7), the build at `16e4816` against
+  the build after this phase, over the text as it stands there: 88 files, the 79 with no
+  `template` key run a second time under `press-release`, 167 runs, 136 PDFs and 31 refusals.
+  **Six more runs**: `samples/book/book.md` with its `template` and `columns` replaced by each
+  of `book`, `novel` and `thesis` at one and at two columns. All 173 agree. The old build must
+  refuse `paragraphs: indented` with *unknown key*, and the new one must accept it. Here it is
+  the only proof: both old look files and `chapters.typ` change. `git diff` names none of
+  `book.typ`, `novel.typ` and `thesis.typ`.
+
+  (6) **The key.** A value outside the two is an error that names the key, its line and both
+  values. `every_bundled_template_meets_the_call_contract` gains `paragraphs == "indented"`
+  and `first-line-indent`; the bare word `paragraphs` is in comments already and proves
+  nothing.
+
+  (7) **By eye, once**: `samples/book/book.md` with `paragraphs: indented` under each of the
+  five looks, and `samples/showcase/showcase.md` with it, six PDFs, each beside the same
+  document without the key. Every page is looked at for three things: a paragraph that
+  follows one is set in with no gap above it; nothing else has closed up; and nothing
+  overlaps, is cut or stands outside the margins.
+
+- **Close-out.**
+
+  `README.md`: the key joins the frontmatter example and gets a paragraph beside
+  `equations`; the contract's list of arguments gains it, and so does the list of keys whose
+  value is checked against a set; *"the four questions a look cannot answer"* become five and
+  name it. `rules/pipeline.md`: the schema, the call's ten arguments, the pair of needles, the
+  three rules and the blocks that keep their gap. `max_lines` moves to the measured count:
+  the file is at its cap today. `samples/showcase/`, which says it carries every key, gains
+  the key at its default.
+
+  **Every sentence that counts the keys or the arguments, or speaks of two looks**, is found
+  by one sweep and read:
+  `grep -rn -i "\beleven\b\|\bnine\b\|seven keys\|ten reach\|third look\|both looks\|other bundled look\|same five names" README.md rules/pipeline.md samples core/src core/tests core/assets cli/src cli/tests`.
+  Most of what it finds counts something else and stays. These change:
+
+  - in `README.md`, *"all eleven frontmatter keys"*, *"takes eleven keys"*, *"outside the
+    eleven"*, *"names all nine"* and *"takes the nine arguments"*;
+  - in `samples/article.md` *eleven* four times, *"The seven keys this file leaves out"*,
+    which become eight and are listed there, and the sentence on a name outside a set, which
+    gains the key and still says *"a template name outside the two"*, false since Phase
+    19; in `samples/showcase/`, the heading and the sentence of `showcase.md` and the table of its `README.md`;
+  - in `rules/pipeline.md`, *"Eleven keys"*, *"Ten reach the look"*, and *nine* four times;
+  - in `core/src/`, the two counts in the module comment of `frontmatter.rs` and *"accepts
+    all nine"* over `header`; in `core/tests/golden_test.rs`, *"names all nine arguments"*,
+    the history of the count under it, and a paragraph for the new pair of needles;
+  - in `template.typ` and `press-release.typ`, the list of arguments at the top, the list of
+    exports there, which leaves out `checklist` in both, *"the same nine"* and *"the same five
+    names"*, which are six since Phase 15, and the comments Phase 19 left to this phase: *"a third look"*, *"both looks"* and *"the other bundled look"*.
+
+  Case (5) reads the old text, so these edits do not disturb it. **Letur:** a debt named
+  there: its copies of the samples and any list of keys it shows. **Commit plan: two
+  commits, one push**: `feat(mpdf-001)` with the goldens, the README and the samples, then
+  `spec(mpdf-001)`.
 
 
 ### Phase 22 — the contents page
