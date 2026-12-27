@@ -1985,7 +1985,7 @@ fn step(
         // sits — its spacing, its alignment, whether it is numbered — is a look
         // decision, and a look reaches it with
         // `show math.equation.where(block: true)` over a Typst element, the way
-        // both bundled ones already reach `raw` and `table.cell`. So nothing
+        // every bundled one already reaches `raw` and `table.cell`. So nothing
         // here is exported and nothing joins the look contract.
         //
         // The arm consults no position. An image carries no signal about which
@@ -3072,7 +3072,7 @@ fn close_group(bufs: &mut [String], open: Group) -> Result<()> {
 /// back at the reference arm, the way `math` already travels — would make a
 /// document's import line depend on whether a footnote was cited.
 ///
-/// The block must stand in the front matter because both looks lift it out of
+/// The block must stand in the front matter because every look lifts it out of
 /// the flow: an abstract written at the end would appear at the top, which is
 /// source order and page order disagreeing. In a multi-file document that is
 /// judged against the *joined* stream, `mpdf-008` having joined before the walk
@@ -3411,7 +3411,7 @@ fn declare(names: &mut Names, name: &str, line: usize, equation: bool) -> Result
 ///
 /// Two refusals, one pass. A reference to a name nothing declares is the first.
 /// The second is a reference to an *equation* in a document that did not write
-/// `equations: numbered`: both looks answer that key with
+/// `equations: numbered`: every look answers that key with
 /// `set math.equation(numbering: … else { none })`, and Typst then fails the
 /// whole compile with `cannot reference equation without numbering`, a message
 /// naming neither the line nor the key. **Naming an equation is not refused
@@ -3740,7 +3740,7 @@ fn align_name(align: &Alignment) -> &'static str {
 /// run on one line, and how far the affiliations sit beneath them. Joining the
 /// names back into one string here would hand a look a rendered decision it is
 /// supposed to make. An absent `author` crosses as `none` and never as `()`,
-/// because both looks guard the whole title block on the keys being `none` and
+/// because every look guards the whole title block on the keys being `none` and
 /// an empty array is not.
 ///
 /// `equations`, `figures`, `headings` and `citations` cross as Typst strings

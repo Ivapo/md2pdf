@@ -118,10 +118,30 @@ const SECTION_KEYWORDS_MD: &str = include_str!("../../tests/fixtures/sections/ke
 /// second Phase 9 — `mpdf-005`'s, below — and a bare phase number names neither.
 const TEMPLATE_TYP: &str = include_str!("../assets/template.typ");
 const PRESS_RELEASE_TEMPLATE_TYP: &str = include_str!("../assets/press-release.typ");
-const BUNDLED_TEMPLATES: [(&str, &str); 2] = [
+/// A look for a document in chapters is read with the file it stands on.
+const BOOK_TEMPLATE_TYP: &str = concat!(
+    include_str!("../assets/book.typ"),
+    include_str!("../assets/chapters.typ")
+);
+const BUNDLED_TEMPLATES: [(&str, &str); 3] = [
     ("template.typ", TEMPLATE_TYP),
     ("press-release.typ", PRESS_RELEASE_TEMPLATE_TYP),
+    ("book.typ", BOOK_TEMPLATE_TYP),
 ];
+
+/// A document under the book look, at one column and at two: what its frontmatter
+/// gains, and the same with `columns: 2`. The document opens a frontmatter block
+/// that names no `template` and no `columns`.
+fn in_book(md: &str) -> [(String, &'static str); 2] {
+    [
+        ("template: book\n", "the book look"),
+        (
+            "template: book\ncolumns: 2\n",
+            "the book look in two columns",
+        ),
+    ]
+    .map(|(keys, what)| (md.replacen("---\n", &format!("---\n{keys}"), 1), what))
+}
 
 /// The two image files the `images.md` fixture names, and one more name for the
 /// same PNG, because a path carrying a `#` is one of the shapes that fixture
@@ -590,22 +610,25 @@ fn the_task_list_golden_carries_one_call_per_list() {
     }
 }
 
-/// The fixture compiles in both looks, and the page was read by hand.
+/// The fixture compiles in every look, and the first two looks' pages were read by
+/// hand.
 ///
 /// The suite reads no PDF text, on the precedent `rules/pipeline.md` records
 /// for `figures` and `headings`, so what the page carries is recorded here from
-/// `pdftotext` over `md_to_pdf`'s output on 2026-09-25, in both looks: every
+/// `pdftotext` over `md_to_pdf`'s output on 2026-09-25, in those two looks: every
 /// task body's text, and no `[ ]`, `[x]` or `[X]` anywhere — the one `]` on the
 /// page is the escape item's own. A page image of each look was read for the
 /// rest of `mpdf-001` Phase 15 gate (3): the two boxes are told apart at a
 /// glance, the sixty-word task hangs under its own first line, and no item
 /// shows a bullet beside a box.
 #[test]
-fn the_task_list_fixture_compiles_to_a_pdf_in_both_looks() {
+fn the_task_list_fixture_compiles_to_a_pdf_in_every_look() {
     let press_release = format!("---\ntemplate: press-release\n---\n{TASK_LIST_MD}");
+    let book = format!("---\ntemplate: book\n---\n{TASK_LIST_MD}");
     for (md, look) in [
         (TASK_LIST_MD, "the article"),
         (press_release.as_str(), "the press release"),
+        (book.as_str(), "the book"),
     ] {
         let pdf = md_to_pdf(md, &[]).unwrap_or_else(|e| panic!("{look}: {e}"));
         assert!(pdf.starts_with(b"%PDF"), "{look}: the output is not a PDF");
@@ -1818,7 +1841,7 @@ fn a_template_name_outside_the_set_is_an_error_that_lists_the_names() {
             problem,
         }) => {
             assert_eq!(line, 3);
-            for needle in ["template", "article", "press-release"] {
+            for needle in ["template", "article", "press-release", "book"] {
                 assert!(problem.contains(needle), "problem was: {problem}");
             }
         }
@@ -2586,13 +2609,13 @@ fn each_caption_refusal_names_its_construct_and_its_line() {
     }
 }
 
-/// Both bundled looks decide what a caption looks like.
+/// Every bundled look decides what a caption looks like.
 ///
 /// Deliberately not an extension of
 /// `every_bundled_template_meets_the_call_contract`: that test is named for the
 /// five-argument call contract, and a caption does not widen it — a `show` rule
-/// over an element the emitter emits needs no export, the way both looks
-/// already reach `raw` and `table.cell`. Hanging these needles off it would
+/// over an element the emitter emits needs no export, the way every look
+/// already reaches `raw` and `table.cell`. Hanging these needles off it would
 /// leave a test whose name had stopped describing it.
 ///
 /// The caption's *position* is deliberately not a needle. Above or below is
@@ -2710,7 +2733,7 @@ fn the_captioned_blocks_golden_carries_each_form() {
 /// captioned one reads "Table 2" with no Table 1 on the page, and `figure`
 /// centres its body where a bare block sits at its own edge — the prose's for a
 /// table, and 2em off it for a code block since `mpdf-005` Phase 9 inset every
-/// block of code in both looks. The counter half of the argument carries the
+/// block of code in every look. The counter half of the argument carries the
 /// decision on its own, which is why the qualification costs it nothing.
 ///
 /// The blast radius is one golden each: `tests/golden/table.typ` carries the
@@ -3207,7 +3230,7 @@ fn the_equation_names_golden_carries_each_form() {
 /// is refused in `core`, naming the line and naming the key.
 ///
 /// **This is the case the phase exists for**, and it is the *default* path:
-/// both looks answer the key with `set math.equation(numbering: … else
+/// every look answers the key with `set math.equation(numbering: … else
 /// { none })` and `plain` is what an absent key means, so Typst fails the whole
 /// compile with `cannot reference equation without numbering` — a message
 /// carrying neither the author's line nor the key they would have to set.
@@ -3789,15 +3812,15 @@ fn the_reservation_reaches_the_first_text_of_a_paragraph_and_nothing_else() {
     }
 }
 
-/// Both bundled looks separate one figure's members.
+/// Every bundled look separates one figure's members.
 ///
 /// A test of its own rather than an extension of
 /// `every_bundled_template_styles_a_caption`, whose name would stop describing
 /// it — the same argument Phase 1 made when it refused to hang a caption
 /// assertion off the call-contract test.
 ///
-/// **The needle is `set grid(gutter:` and not `show figure`**, because both
-/// looks already carry `show figure: set block(…)`, so a test keyed to the
+/// **The needle is `set grid(gutter:` and not `show figure`**, because every
+/// look already carries `show figure: set block(…)`, so a test keyed to the
 /// looser phrase would pass before the rule existed. The gutter *value* is
 /// deliberately not a needle: Typst's default is zero, so two members would
 /// touch, and how far apart they sit is each look's own call.
@@ -3813,7 +3836,7 @@ fn every_bundled_template_separates_a_figures_members() {
 
 // -- mpdf-005 Phase 6: a listing sits where its code sits ---------------------
 
-/// Both bundled looks decide where a captioned listing sits.
+/// Every bundled look decides where a captioned listing sits.
 ///
 /// A test of its own rather than an extension of
 /// `every_bundled_template_styles_a_caption` or of
@@ -3860,7 +3883,8 @@ fn citations_press_release_fixture_matches_its_golden_file() {
     );
 }
 
-/// Both fixtures compile, and the compile is the assertion.
+/// Both fixtures compile, and one of them under the book look as well, and the
+/// compile is the assertion.
 ///
 /// **It is stronger than "it runs".** `#cite` compiles only when its key
 /// resolves against a bibliography the document actually contains, so a green
@@ -3873,9 +3897,12 @@ fn citations_press_release_fixture_matches_its_golden_file() {
 /// where `#cite(label("…"))` carries any key a bibliography file holds.
 #[test]
 fn each_citation_fixture_compiles_to_a_pdf() {
+    let [book, book_in_two] = in_book(CITATIONS_MD);
     for (md, what) in [
         (CITATIONS_MD, "the article look"),
         (CITATIONS_PRESS_RELEASE_MD, "the press-release look"),
+        (&book.0, book.1),
+        (&book_in_two.0, book_in_two.1),
     ] {
         let pdf = md_to_pdf(md, &citations_assets()).unwrap();
         assert!(pdf.starts_with(b"%PDF"), "{what} is not a PDF");
@@ -3883,7 +3910,7 @@ fn each_citation_fixture_compiles_to_a_pdf() {
     }
 }
 
-/// A bibliography withdraws no heading anchor, under either look.
+/// A bibliography withdraws no heading anchor, under any look.
 ///
 /// **This is the assertion whose absence would have let the phase silently
 /// empty every anchor list in the project.** Typst's default `title: auto`
@@ -3891,14 +3918,17 @@ fn each_citation_fixture_compiles_to_a_pdf() {
 /// compile two, and `anchors_from` returns an *empty* vector on a count
 /// mismatch — taking `mpdf-003`'s scroll sync with it, with no error anywhere.
 ///
-/// It also pins what no needle can: that neither look's `show bibliography:`
-/// rule draws its label as a heading either. Both fixtures carry exactly one
+/// It also pins what no needle can: that no look's `show bibliography:` rule
+/// draws its label as a heading either. Both fixtures carry exactly one
 /// markdown heading, so both must report exactly one anchor.
 #[test]
 fn a_bibliography_withdraws_no_heading_anchor() {
+    let [book, book_in_two] = in_book(CITATIONS_MD);
     for (md, what) in [
         (CITATIONS_MD, "the article look"),
         (CITATIONS_PRESS_RELEASE_MD, "the press-release look"),
+        (&book.0, book.1),
+        (&book_in_two.0, book_in_two.1),
     ] {
         let rendered = md_to_pdf_with_anchors(md, &citations_assets()).unwrap();
         assert_eq!(
@@ -3910,7 +3940,7 @@ fn a_bibliography_withdraws_no_heading_anchor() {
     }
 }
 
-/// Both bundled looks label the reference list.
+/// Every bundled look labels the reference list.
 ///
 /// A test of its own rather than an extension of any earlier look-contract
 /// test, each of which is named for what it asserts. **The needle is
@@ -4472,7 +4502,7 @@ fn the_sectioned_figures_fixture_matches_its_golden_file() {
     );
 }
 
-/// The fixture compiles, and under both looks.
+/// The fixture compiles, and under every look.
 ///
 /// The compile is a real assertion here rather than a smoke test: the section
 /// prefix is built by a closure that reads `counter(heading)`, and a numbering
@@ -4480,6 +4510,7 @@ fn the_sectioned_figures_fixture_matches_its_golden_file() {
 /// fail here rather than print a wrong number.
 #[test]
 fn the_sectioned_figures_fixture_compiles_to_a_pdf() {
+    let [book, book_in_two] = in_book(SECTIONED_FIGURES_MD);
     for (md, what) in [
         (SECTIONED_FIGURES_MD.to_string(), "the article look"),
         (
@@ -4489,6 +4520,8 @@ fn the_sectioned_figures_fixture_compiles_to_a_pdf() {
             ),
             "the press-release look",
         ),
+        book,
+        book_in_two,
     ] {
         let pdf = md_to_pdf(&md, &[asset("dot.png", DOT_PNG)])
             .unwrap_or_else(|e| panic!("{what} did not compile: {e}"));
@@ -4531,14 +4564,20 @@ fn the_sectioned_figures_golden_carries_each_form() {
 /// level, so all three are counted on both sides.
 #[test]
 fn sectioned_numbering_withdraws_no_heading_anchor() {
-    let rendered =
-        md_to_pdf_with_anchors(SECTIONED_FIGURES_MD, &[asset("dot.png", DOT_PNG)]).unwrap();
-    assert_eq!(
-        rendered.anchors.len(),
-        3,
-        "the fixture's three headings did not come back: {:?}",
-        rendered.anchors
-    );
+    let [book, book_in_two] = in_book(SECTIONED_FIGURES_MD);
+    for (md, what) in [
+        (SECTIONED_FIGURES_MD.to_string(), "the article look"),
+        book,
+        book_in_two,
+    ] {
+        let rendered = md_to_pdf_with_anchors(&md, &[asset("dot.png", DOT_PNG)]).unwrap();
+        assert_eq!(
+            rendered.anchors.len(),
+            3,
+            "{what}: the fixture's three headings did not come back: {:?}",
+            rendered.anchors
+        );
+    }
 }
 
 /// A name outside the set names the key, its line, and what it accepts.
@@ -4575,7 +4614,7 @@ fn the_numbered_headings_fixture_matches_its_golden_file() {
     );
 }
 
-/// The fixture compiles, and under both looks.
+/// The fixture compiles, and under every look.
 ///
 /// The compile is a real assertion here rather than a smoke test, for the
 /// reason `the_sectioned_figures_fixture_compiles_to_a_pdf` records one level
@@ -4585,12 +4624,15 @@ fn the_numbered_headings_fixture_matches_its_golden_file() {
 /// rather than printing a wrong number.
 #[test]
 fn the_numbered_headings_fixture_compiles_to_a_pdf() {
+    let [book, book_in_two] = in_book(NUMBERED_HEADINGS_MD);
     for (md, what) in [
         (NUMBERED_HEADINGS_MD.to_string(), "the article look"),
         (
             NUMBERED_HEADINGS_MD.replace("headings: 2", "headings: 2\ntemplate: press-release"),
             "the press-release look",
         ),
+        book,
+        book_in_two,
     ] {
         let pdf = md_to_pdf(&md, &[]).unwrap_or_else(|e| panic!("{what} did not compile: {e}"));
         assert!(pdf.starts_with(b"%PDF"), "{what} did not produce a PDF");
@@ -4637,13 +4679,20 @@ fn the_numbered_headings_golden_carries_each_form() {
 /// rather than on the page.
 #[test]
 fn numbered_headings_withdraw_no_heading_anchor() {
-    let rendered = md_to_pdf_with_anchors(NUMBERED_HEADINGS_MD, &[]).unwrap();
-    assert_eq!(
-        rendered.anchors.len(),
-        5,
-        "the fixture's five headings did not come back: {:?}",
-        rendered.anchors
-    );
+    let [book, book_in_two] = in_book(NUMBERED_HEADINGS_MD);
+    for (md, what) in [
+        (NUMBERED_HEADINGS_MD.to_string(), "the article look"),
+        book,
+        book_in_two,
+    ] {
+        let rendered = md_to_pdf_with_anchors(&md, &[]).unwrap();
+        assert_eq!(
+            rendered.anchors.len(),
+            5,
+            "{what}: the fixture's five headings did not come back: {:?}",
+            rendered.anchors
+        );
+    }
 }
 
 /// A value outside the set names the key, its line, and what it accepts.
@@ -5289,7 +5338,7 @@ fn a_key_repeated_across_two_frontmatter_blocks_names_its_own_line() {
 
 // -- mpdf-005 Phase 9: a listing sits off the margin --------------------------
 
-/// Both bundled looks send a block of code off the margin, and a listing's
+/// Every bundled look sends a block of code off the margin, and a listing's
 /// caption with it.
 ///
 /// A test of its own rather than an extension of
@@ -5362,7 +5411,7 @@ fn the_authors_fixture_compiles() {
 /// author wrote it and it is true. That is the half of OQ-11 the zero case
 /// cannot carry, and this test is where it is pinned.
 ///
-/// Both forms are read, and in both looks. The marked twin is inline rather
+/// Both forms are read, and in every look. The marked twin is inline rather
 /// than a second fixture, because what separates the two is one character in
 /// the frontmatter and a fixture would say nothing the substitution does not.
 ///
@@ -5381,7 +5430,7 @@ fn one_affiliation_carries_its_markers_or_leaves_them_out() {
         "the substitution matched nothing"
     );
 
-    for look in ["", "template: press-release\n"] {
+    for look in ["", "template: press-release\n", "template: book\n"] {
         let unmarked = ONE_AFFILIATION_MD.replacen("---\n", &format!("---\n{look}"), 1);
         let marked = marked.replacen("---\n", &format!("---\n{look}"), 1);
 
@@ -5424,10 +5473,10 @@ fn one_affiliation_carries_its_markers_or_leaves_them_out() {
 ///
 /// **`core` clears the markers rather than a look ignoring them**, which is what
 /// this reads: `markers: ()` on **every** author and `affiliation: none`, so
-/// what crosses the seam is the truth about the document and neither look
+/// what crosses the seam is the truth about the document and no look
 /// changes by a character. A clearing pass that emptied only the first author
 /// would pass a needle over one name and still set a `2` in the byline, since
-/// both looks call `super()` per author with no guard on `affiliation` — so the
+/// every look calls `super()` per author with no guard on `affiliation` — so the
 /// assertion names both authors in one string.
 ///
 /// This is an inline assertion rather than a golden file, on the shape
@@ -5502,13 +5551,20 @@ fn the_abstract_fixture_compiles_to_a_pdf() {
 /// `Table 2.1`.
 #[test]
 fn an_abstract_withdraws_no_heading_anchor() {
-    let rendered = md_to_pdf_with_anchors(ABSTRACT_MD, &[]).unwrap();
-    assert_eq!(
-        rendered.anchors.len(),
-        1,
-        "the abstract moved the heading count: {:?}",
-        rendered.anchors
-    );
+    let [book, book_in_two] = in_book(ABSTRACT_MD);
+    for (md, what) in [
+        (ABSTRACT_MD.to_string(), "the article look"),
+        book,
+        book_in_two,
+    ] {
+        let rendered = md_to_pdf_with_anchors(&md, &[]).unwrap();
+        assert_eq!(
+            rendered.anchors.len(),
+            1,
+            "{what}: the abstract moved the heading count: {:?}",
+            rendered.anchors
+        );
+    }
 }
 
 /// An abstract may be a section file of its own.
@@ -5808,13 +5864,13 @@ fn the_emitter_writes_the_terms_as_elements_and_joins_nothing() {
 /// The separator between two terms is each look's own, applied with `join`.
 ///
 /// **The needle is scoped to the slice beginning at `#let keywords(`, and that
-/// is the whole of what makes this case mean anything**: both looks already
-/// carry `join(` three times each for the author block, so a whole-file needle
-/// passes on a tree with no keywords code in either look — and would still pass
+/// is the whole of what makes this case mean anything**: every look already
+/// carries `join(` several times for the author block, so a whole-file needle
+/// passes on a tree with no keywords code in any look — and would still pass
 /// a look that wrote `terms.at(0) + ", " + terms.at(1)`, which is the exact
 /// defect this exists to catch.
 ///
-/// **The two looks are deliberately not required to differ.** Phase 6 and Phase
+/// **The looks are deliberately not required to differ.** Phase 6 and Phase
 /// 9 both recorded that two looks agreeing is not the seam collapsing, so a
 /// check that forced disagreement would make house style a correctness property.
 /// The separator *values* stay off the needle list for the reason `(1)` against
@@ -5835,7 +5891,7 @@ fn every_bundled_look_joins_the_terms_itself() {
 
 /// Keywords take no number and withdraw no anchor.
 ///
-/// The label is styled text in both looks and never a `heading`. One spelled as
+/// The label is styled text in every look and never a `heading`. One spelled as
 /// a heading typesets one `core` never counted, and `anchors_from` returns an
 /// **empty vector** on that mismatch — silently, taking the desktop pane's
 /// scroll sync with it and leaving nothing on the page to show for it. It would
@@ -5843,13 +5899,20 @@ fn every_bundled_look_joins_the_terms_itself() {
 /// own `Table 1.1` is read by eye for.
 #[test]
 fn keywords_withdraw_no_heading_anchor() {
-    let rendered = md_to_pdf_with_anchors(KEYWORDS_MD, &[]).unwrap();
-    assert_eq!(
-        rendered.anchors.len(),
-        1,
-        "the keywords moved the heading count: {:?}",
-        rendered.anchors
-    );
+    let [book, book_in_two] = in_book(KEYWORDS_MD);
+    for (md, what) in [
+        (KEYWORDS_MD.to_string(), "the article look"),
+        book,
+        book_in_two,
+    ] {
+        let rendered = md_to_pdf_with_anchors(&md, &[]).unwrap();
+        assert_eq!(
+            rendered.anchors.len(),
+            1,
+            "{what}: the keywords moved the heading count: {:?}",
+            rendered.anchors
+        );
+    }
 }
 
 /// Keywords may stand above an abstract, and the order is the author's.
@@ -6291,13 +6354,15 @@ fn each_nameless_group_refusal_names_its_line() {
 /// test that reads the bands off the compiled document is in `core/src/lib.rs`.
 const DIAGRAMS_MD: &str = include_str!("../../tests/fixtures/diagrams.md");
 
-/// The four configurations the sizing rule is gated in: each look, at one
+/// The six configurations the sizing rule is gated in: each look, at one
 /// column and at two. Written into the frontmatter the fixture already opens.
-const DIAGRAM_LOOKS: [&str; 4] = [
+const DIAGRAM_LOOKS: [&str; 6] = [
     "columns: 2\n",
     "",
     "template: press-release\n",
     "template: press-release\ncolumns: 2\n",
+    "template: book\n",
+    "template: book\ncolumns: 2\n",
 ];
 
 /// Every `#diagram(…)` call in a Typst source, as the SVG's string literal —
@@ -6345,7 +6410,7 @@ fn root_view_box_width(svg: &str) -> &str {
         .expect("a viewBox has four numbers")
 }
 
-/// Gate 1, first half: the fixture compiles in all four configurations.
+/// Gate 1, first half: the fixture compiles in all six configurations.
 #[test]
 fn the_diagrams_fixture_compiles_to_a_pdf_in_every_look_and_column_count() {
     for look in DIAGRAM_LOOKS {
@@ -6626,8 +6691,8 @@ const DIAGRAMS_STATE_MD: &str = include_str!("../../tests/fixtures/diagrams_stat
 /// in `core/src/lib.rs`.
 const DIAGRAMS_ER_MD: &str = include_str!("../../tests/fixtures/diagrams_er.md");
 
-/// Gate 1, first half: each family's fixture compiles in all four
-/// configurations — both looks, each at one column and at two.
+/// Gate 1, first half: each family's fixture compiles in all six
+/// configurations — every look, each at one column and at two.
 #[test]
 fn each_familys_fixture_compiles_to_a_pdf_in_every_look_and_column_count() {
     for (family, fixture) in [

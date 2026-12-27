@@ -509,9 +509,9 @@ fn render(md: &str, sources: &sections::Sources, assets: &[Asset]) -> Result<Ren
     let pdf = typst_pdf::pdf(&document, &PdfOptions::default())
         .map_err(|diags| Error::PdfExport(join(&diags)))?;
 
-    // The headings the document actually typeset, in document order. Neither
-    // bundled look emits one of its own — both set their title with `text`, not
-    // with a heading — so every element here came from the walk's own markup.
+    // The headings the document actually typeset, in document order. No bundled
+    // look emits one of its own — each sets its title with `text`, not with a
+    // heading — so every element here came from the walk's own markup.
     let introspector = document.introspector();
     let pages: Vec<usize> = introspector
         .query(&HeadingElem::ELEM.select())
@@ -919,8 +919,15 @@ fn template_source(template: Template) -> &'static str {
     match template {
         Template::Article => include_str!("../assets/template.typ"),
         Template::PressRelease => include_str!("../assets/press-release.typ"),
+        Template::Book => include_str!("../assets/book.typ"),
     }
 }
+
+/// The file the looks for a document in chapters import, and its content.
+///
+/// Not a `Template` variant, for the reason the math prelude is not one: no
+/// `template` key may select it.
+const CHAPTERS: (&str, &str) = ("chapters.typ", include_str!("../assets/chapters.typ"));
 
 /// The minimal compilation environment.
 ///
@@ -947,6 +954,8 @@ struct TypstWorld {
     /// prelude selectable as a document look. A document that names no math
     /// never imports it.
     prelude: Source,
+    /// What the looks for a document in chapters share, bound as the prelude is.
+    chapters: Source,
     assets: HashMap<FileId, Bytes>,
 }
 
@@ -963,6 +972,7 @@ impl TypstWorld {
                 file_id(emit::PRELUDE_NAME)?,
                 include_str!("../assets/math.typ").to_string(),
             ),
+            chapters: Source::new(file_id(CHAPTERS.0)?, CHAPTERS.1.to_string()),
             main: Source::new(file_id(MAIN_NAME)?, typst_source),
             templates,
             assets,
@@ -975,6 +985,9 @@ impl TypstWorld {
         }
         if id == self.prelude.id() {
             return Some(&self.prelude);
+        }
+        if id == self.chapters.id() {
+            return Some(&self.chapters);
         }
         self.templates.iter().find(|source| source.id() == id)
     }
@@ -1038,6 +1051,9 @@ impl World for TypstWorld {
         None
     }
 }
+
+#[cfg(test)]
+mod page_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1146,11 +1162,13 @@ mod tests {
 
     /// What the frontmatter gains, then the look's caption size in pt, its
     /// margin in cm, and the column count that results.
-    const LOOKS: [(&str, f64, f64, f64); 4] = [
+    const LOOKS: [(&str, f64, f64, f64); 6] = [
         ("columns: 2\n", 9.0, 2.5, 2.0),
         ("", 9.0, 2.5, 1.0),
         ("template: press-release\n", 9.5, 3.0, 1.0),
         ("template: press-release\ncolumns: 2\n", 9.5, 3.0, 2.0),
+        ("template: book\n", 9.5, 3.5, 1.0),
+        ("template: book\ncolumns: 2\n", 9.5, 3.5, 2.0),
     ];
     const FLOOR: f64 = 8.0;
     const LABEL_PX: f64 = 16.0;
@@ -1159,7 +1177,7 @@ mod tests {
     const PT_PER_CM: f64 = 72.0 / 2.54;
 
     /// The text width and one column's width, with Typst's default gutter,
-    /// which neither look sets.
+    /// which no look sets.
     fn geometry(margin: f64, cols: f64) -> (f64, f64) {
         let text = PAGE - 2.0 * margin * PT_PER_CM;
         (text, (text - (cols - 1.0) * 0.04 * text) / cols)
@@ -1219,13 +1237,13 @@ mod tests {
     /// as preconditions**: a renderer that moved a diagram out of its band then
     /// fails as a precondition, loudly, rather than as a wrong placement. The
     /// rule is then computed here from each look's own literals and compared,
-    /// within 0.01 pt, in all four configurations — which is what pins
-    /// `press-release`'s literals as well as `article`'s. #3 is the case a look
+    /// within 0.01 pt, in all six configurations — which is what pins the
+    /// literals of `press-release` and `book` as well as `article`'s. #3 is the case a look
     /// that dropped the float fails, and #2 the one that dropped the tolerance;
     /// between them and `press-release`'s two columns the floor is pinned to
     /// (7.93, 8.46] pt.
     #[test]
-    fn diagrams_are_sized_by_the_looks_rule_in_all_four_configurations() {
+    fn diagrams_are_sized_by_the_looks_rule_in_every_configuration() {
         use typst::foundations::{Label, Value};
         use typst::model::FigureElem;
         use typst::utils::PicoStr;
@@ -1320,8 +1338,8 @@ mod tests {
 
             // The rule restated above could share a mistake with the look's, so
             // the outcomes the spec names are held as well: in two columns,
-            // `article` floats #3, #4 and #6, and `press-release`, whose column
-            // is narrower, #2 besides; in one column nothing floats.
+            // `article` floats #3, #4 and #6, and `press-release` and `book`,
+            // whose columns are narrower, #2 besides; in one column nothing floats.
             let floated: Vec<usize> = captioned
                 .iter()
                 .filter(|(_, wide)| *wide)
@@ -1360,9 +1378,12 @@ mod tests {
     /// its 16 px labels at 8 pt or more, so a look that dropped the tolerance
     /// floats it across the page. **The bands are asserted first, as
     /// preconditions**, then every width and scope is held to the rule in all
-    /// four configurations, and then the outcomes the gate names: nothing
-    /// floats anywhere — the ER diagram, at 404 px, is inside `press-release`'s
-    /// narrower band at two columns as well — and in `article` at two columns
+    /// six configurations, and then the outcomes the gate names: nothing floats
+    /// in the first two looks — the ER diagram, at 404 px, is inside
+    /// `press-release`'s narrower band at two columns as well — and in `book` at
+    /// two columns the ER diagram alone does, because that column is 190.5 pt
+    /// against `press-release`'s 204.1 and its labels would fall under 8 pt in
+    /// it. In `article` at two columns
     /// the ER diagram is the column's width with its labels between 8 and 9 pt.
     #[test]
     fn the_narrow_families_take_the_column_and_er_the_tolerance() {
@@ -1439,7 +1460,11 @@ mod tests {
                     assert_eq!(scope.as_str(), want, "{family}, {look:?}: the scope");
                     // The rule restated above could share a mistake with the
                     // look's, so the outcome is held as a literal too.
-                    assert_eq!(scope.as_str(), "column", "{family}, {look:?}: it floated");
+                    // Only the narrowest column, 3.5cm margins at two, is too
+                    // narrow for the ER diagram's tolerance.
+                    let floats = family == "ER" && margin == 3.5 && cols == 2.0;
+                    let named = if floats { "parent" } else { "column" };
+                    assert_eq!(scope.as_str(), named, "{family}, {look:?}: what floats");
                 }
 
                 // The gate's own clause. The label size is read back from the

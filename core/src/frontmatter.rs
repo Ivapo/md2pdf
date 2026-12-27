@@ -22,17 +22,19 @@ use crate::{BibliographyRef, Error, Location, Result};
 pub(crate) enum Template {
     Article,
     PressRelease,
+    Book,
 }
 
 impl Template {
     /// Every bundled look. The world binds all of them.
-    pub const ALL: [Template; 2] = [Template::Article, Template::PressRelease];
+    pub const ALL: [Template; 3] = [Template::Article, Template::PressRelease, Template::Book];
 
     /// The name a document writes in the `template` key.
     pub fn name(self) -> &'static str {
         match self {
             Template::Article => "article",
             Template::PressRelease => "press-release",
+            Template::Book => "book",
         }
     }
 
@@ -44,18 +46,20 @@ impl Template {
         match self {
             Template::Article => "template.typ",
             Template::PressRelease => "press-release.typ",
+            Template::Book => "book.typ",
         }
     }
 
     /// The column count this look's convention gives.
     ///
-    /// Both looks run in one column: a document that wants two says
+    /// Every look runs in one column: a document that wants two says
     /// `columns: 2`. This applies only where the document left `columns` out,
     /// and it stays per look, so a later look may bring a count of its own.
     pub fn columns(self) -> u8 {
         match self {
             Template::Article => 1,
             Template::PressRelease => 1,
+            Template::Book => 1,
         }
     }
 
@@ -728,10 +732,11 @@ mod tests {
     }
 
     #[test]
-    fn both_look_names_parse() {
+    fn every_look_name_parses() {
         for (name, template) in [
             ("article", Template::Article),
             ("press-release", Template::PressRelease),
+            ("book", Template::Book),
         ] {
             let out = parse(&format!("template: {name}\n"), 2).unwrap();
             assert_eq!(out.template, template);
@@ -743,6 +748,7 @@ mod tests {
     fn the_look_gives_the_column_count_the_document_left_out() {
         assert_eq!(parse("template: article\n", 2).unwrap().columns, 1);
         assert_eq!(parse("template: press-release\n", 2).unwrap().columns, 1);
+        assert_eq!(parse("template: book\n", 2).unwrap().columns, 1);
     }
 
     /// An explicit count wins over the convention, whichever order they sit in.
@@ -768,6 +774,7 @@ mod tests {
                 assert!(problem.contains("template"), "problem was: {problem}");
                 assert!(problem.contains("article"), "problem was: {problem}");
                 assert!(problem.contains("press-release"), "problem was: {problem}");
+                assert!(problem.contains("book"), "problem was: {problem}");
             }
             other => panic!("expected a Frontmatter error, got {other:?}"),
         }

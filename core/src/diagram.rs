@@ -130,7 +130,7 @@ pub(crate) fn render(content: &str, fence: usize) -> Result<Diagram> {
 /// The one configuration every diagram is drawn with: merman's site config,
 /// the host-owned layer beside the author's source.
 ///
-/// - **`neutral`** is merman's greyscale theme, which both looks are.
+/// - **`neutral`** is merman's greyscale theme, which every look is.
 /// - **The spacing is for print.** Mermaid's defaults are sized for a screen;
 ///   these made the spike's flowchart 18% narrower and its sequence diagram
 ///   24%, and `mirrorActors: false` drops the second row of actor boxes a
