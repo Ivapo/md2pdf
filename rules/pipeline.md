@@ -11,6 +11,8 @@ sources:
   - core/assets/math.typ
   - core/assets/template.typ
   - core/assets/press-release.typ
+  - core/assets/book.typ
+  - core/assets/chapters.typ
   - cli/src/main.rs
 covers: >
   the markdown-to-PDF pipeline: the supported dialect, the frontmatter schema, the
@@ -37,7 +39,7 @@ covers: >
   compile reports,
   the Typst world and its bundled fonts, the CLI contract, and the fetch the CLI makes when
   asked and the guards it keeps
-max_lines: 1424
+max_lines: 1451
 generated: 2026-09-04
 ---
 
@@ -322,21 +324,20 @@ directory, and §"Images and their files" holds the prefix that reads it.
 
 ## Math
 
-An inline `$…$` span becomes `$…$` of Typst markup: `core/src/math.rs:convert` scans the
-LaTeX, `mitex::convert_math` converts it, and the result is written between the delimiters
+An inline `$…$` span becomes `$…$` of Typst markup: `core/src/math.rs:convert` scans the LaTeX,
+`mitex::convert_math` converts it, and the result is written between the delimiters
 **unescaped**, because it is markup by then — through `escape_into` a fraction would set as
 letters. A display `$$…$$` span becomes `$ … $`, the same delimiters with whitespace inside
-them, which is Typst's block equation: `typst::syntax::ast:Equation::block` tests for a
-space after the opening delimiter and before the closing one. Both arms call `convert`, so
-the scan is one mechanism, and the display one consults no position — `$$` is the author's
-own signal, where an image has none and `write_image` infers a form from `Walk.para`. So the
-block is written wherever the span sits, and a paragraph holding one is split by it —
-everywhere the dialect carries a span at all, an abstract being the one place a display
-equation is refused rather than written. How
-that block then sits is a look decision, reached over the Typst element the way both looks
-already reach `raw` and `table.cell`; nothing about math is exported. Numbering is the one
-part of it the author has a say in, and it crosses in the frontmatter's `equations` key
-rather than as an export — the look still owns the format.
+them, which is Typst's block equation: `typst::syntax::ast:Equation::block` tests for a space
+after the opening delimiter and before the closing one. Both arms call `convert`, so the scan
+is one mechanism, and the display one consults no position — `$$` is the author's own signal,
+where an image has none and `write_image` infers a form from `Walk.para`. So the block is
+written wherever the span sits, and a paragraph holding one is split by it — everywhere the
+dialect carries a span at all, an abstract being the one place a display equation is refused
+rather than written. How that block then sits is a look decision, reached over the Typst
+element the way every look already reaches `raw` and `table.cell`; nothing about math is
+exported. Numbering is the one part of it the author has a say in, and it crosses in the
+frontmatter's `equations` key rather than as an export — the look still owns the format.
 
 The scan runs on what the author wrote, ahead of the conversion, and refuses anything off
 three closed lists in `core/src/math.rs` — `COMMANDS` (the Greek letters in both cases, the
@@ -427,16 +428,17 @@ geometry, which is the wrong width in all four. Its call goes through `write_blo
 block's, so it is recorded and captionable, and `core/src/emit.rs:header` imports `diagram`
 only for a document that drew one.
 
-**The look sizes it**, at layout time, in each look's `diagram`: labels at that look's
-caption size (9pt, 9.5pt) and never enlarged; if that is wider than the column, kept in the
-column while shrinking keeps its labels at 8pt or more; otherwise a captioned diagram floats
-across the page (`placement: auto, scope: "parent"`) in a look with more than one column,
-and one wider than the page shrinks to it. An uncaptioned diagram never floats, since only a
-caption gives a reader the number to find a float by. Two tests in `core/src/lib.rs` read
-each image's width and each figure's scope off the introspector and hold them to the rule in
-both looks at one and two columns: one over six flowcharts and sequence diagrams, one in each
-band, and one over the class, state and ER fixtures, which stay in their column — the ER
-diagram, too wide at caption size, by the 8pt tolerance.
+**The look sizes it**, at layout time, in each look's `diagram`: labels at that look's caption
+size (9pt in `article`, 9.5pt in the others) and never enlarged; if that is wider than the
+column, kept in the column while shrinking keeps its labels at 8pt or more; otherwise a
+captioned diagram floats across the page (`placement: auto, scope: "parent"`) in a look with
+more than one column, and one wider than the page shrinks to it. An uncaptioned diagram never
+floats, since only a caption gives a reader the number to find a float by. Two tests in
+`core/src/lib.rs` read each image's width and each figure's scope off the introspector and hold
+them to the rule in every look at one and two columns: one over six flowcharts and sequence
+diagrams, one in each band, and one over the class, state and ER fixtures, which stay in their
+column — the ER diagram, too wide at caption size, by the 8pt tolerance — but in `book` at two
+columns, whose 190.5pt column is under the tolerance and floats the ER diagram.
 
 ## Images and their files
 
@@ -551,13 +553,13 @@ Nothing else in the dialect takes a caption; a display equation takes a name wit
 above, because a `#figure` with no caption prints no number and still consumes the counter — so
 the next captioned one would read "Figure 2" with no Figure 1 on the page — and because
 `figure` centres its body where a bare block sits at the edge its look gives it — the prose's
-for an image and a table, and 2em off it for a code block in both bundled looks, which a
+for an image and a table, and 2em off it for a code block in every bundled look, which a
 captioned listing is sent back to. So a caption is not decoration on a figure; **writing one is
 the whole ask**, which is why no frontmatter key carries it: an equation has no caption to read
 the ask from and needs the `equations` key, and these three have one. A look may still decide
-per kind, with a `show figure.where(kind: …)` rule and no argument crossing the seam. Both
-bundled looks do so **twice**, over a listing's alignment and over its caption's inset; all
-three kinds carry their numbers in both.
+per kind, with a `show figure.where(kind: …)` rule and no argument crossing the seam. Every
+bundled look does so **twice**, over a listing's alignment and over its caption's inset; all
+three kinds carry their numbers in each.
 
 The caption is a paragraph of its own, immediately after the construct, opening `: `.
 `: ` costs nothing here — it is Pandoc's own table-caption spelling, GFM gives it no
@@ -678,7 +680,7 @@ a call argument, and `core/src/emit.rs:header` names `abstract` in the import on
 document that opened one, which is what leaves every other document's source unchanged.
 
 **Both front-matter blocks must stand above the body, and their order between themselves is
-the author's.** Both looks lift the abstract out of the flow, so one written lower would
+the author's.** Every look lifts the abstract out of the flow, so one written lower would
 appear at the top with source order and page order disagreeing.
 `core/src/emit.rs:in_front_matter` is the one test both openers read: the body must hold only
 newlines *past* `core/src/emit.rs:Walk::front_matter`, which each closer advances over what
@@ -946,7 +948,7 @@ style preference.** Typst's default `title: auto` realises a real `HeadingElem`,
 document with one markdown heading would compile two, and `core/src/lib.rs:anchors_from`
 withdraws *every* anchor on a count mismatch — the desktop app's scroll sync would break
 with nothing on the page to show for it. So the label above the list is the look's, drawn
-as styled text by a `show bibliography:` rule that both bundled looks carry, and it must
+as styled text by a `show bibliography:` rule that every bundled look carries, and it must
 not be a heading.
 
 **The scheme the marks follow is the author's, and the style that answers it is the
@@ -963,7 +965,7 @@ marks and the list take the one rule. Under `numeric` the forms still render —
 
 Eleven keys, all optional: `title`, a string; `author` and `affiliation`, lists; `date`, a
 free string the template typesets verbatim; `columns`, `1` or `2`; `template`, the look,
-`article` or `press-release`; `equations`, `plain` or `numbered`; `figures`, `flat` or
+`article`, `press-release` or `book`; `equations`, `plain` or `numbered`; `figures`, `flat` or
 `sectioned`; `headings`, `plain` or a depth `1`–`6`; `citations`, `numeric` or
 `author-date`; and `bibliography`, a path. An absent
 block is valid, and `core/src/frontmatter.rs:Frontmatter::default` gives the article look,
@@ -1055,14 +1057,13 @@ oversight.** Typst numbers a display equation through `math.equation` and a figu
 `equations: numbered` keeps its `(1)` in a sectioned document and takes no section
 prefix.
 
-An absent `columns` takes the selected look's convention, which is `1` for both `article`
-and `press-release` since `mpdf-001` Phase 17; two columns is the author's `columns: 2`. It
-is resolved in `core/src/frontmatter.rs:parse` after the whole block is read, because
-`template` may sit below `columns`. The resolution stays per look although both answer
-alike, so a later look may bring a count of its own. Until one does, no test can tell a
-resolution that reads `template` from one that ignores it. An explicit value wins either way. The schema is
-the home of every default; a template's own defaults are the fallback for a hand-written
-call and never reach a document.
+An absent `columns` takes the selected look's convention, which is `1` for every look since
+`mpdf-001` Phase 17; two columns is the author's `columns: 2`. It is resolved in
+`core/src/frontmatter.rs:parse` after the whole block is read, because `template` may sit below
+`columns`. The resolution stays per look although all answer alike, so a later look may bring a
+count of its own. Until one does, no test can tell a resolution that reads `template` from one
+that ignores it. An explicit value wins either way. The schema is the home of every default; a
+template's own defaults are the fallback for a hand-written call and never reach a document.
 
 `Options::ENABLE_YAML_STYLE_METADATA_BLOCKS` recognises the block, so nothing strips it
 from the input and every reported line number stays true to the user's file.
@@ -1098,40 +1099,66 @@ Quotation marks in body text are **not** escaped. Every look sets
 
 ## The templates
 
-Two looks are bundled, and `core/src/frontmatter.rs:Template` names both:
-`core/assets/template.typ` is `article`, the default, and `core/assets/press-release.typ` is
-`press-release`. Each owns all styling — page, fonts, heading style, title block, column
-count — and the emitter passes the frontmatter through and adds no styling of its own, so a
-third look is a third `.typ` file and one enum variant.
+Three looks are bundled, and `core/src/frontmatter.rs:Template` names them:
+`core/assets/template.typ` is `article`, the default, `core/assets/press-release.typ` is
+`press-release`, and `core/assets/book.typ` is `book`, for a document in chapters. Each owns
+all styling — page, fonts, heading style, title block, column count — and the emitter passes
+the frontmatter through and adds no styling of its own, so a new look is a new `.typ` file
+and one enum variant.
 
-Every look exports `template`, `divider`, `abstract`, `keywords`, `diagram` and `checklist`, and its
-`template` takes `title`,
-`author`, `affiliation`, `columns`, `date`, `equations`, `figures`, `headings` and
-`citations` before the trailing `doc`. That is the contract, because
-`core/src/emit.rs:header` names all nine on
-every call and imports the first two names on every document, the third on one that opened
-an abstract, the fourth on one that opened a keywords block, the fifth on one that drew a
-diagram and the sixth on one that wrote a task list — including one only a cited footnote
-definition carries, since that flag crosses back on the math flag's path; a look missing one would fail the compile with an error naming neither the document
-nor the key. **The export list is six and the call is nine** — both front-matter blocks,
-the diagram and the task list cross as functions beside `divider`
-rather than as arguments, and the call stood at eight from `mpdf-001` Phase 11 until
-`citations` made it nine in `mpdf-007` Phase 5.
-No golden file pins it, so a test in `core/tests/golden_test.rs` reads each look's source and
-asserts it — one needle per exported name; two needles for `equations`, the parameter and `math.equation`; two for
-`figures`, the parameter and `counter(figure.where(kind:`; two for `headings`, the
-parameter and `int(headings)`; two for `affiliation`, the parameter and `super(`; and two
-for `citations`, the parameter and `harvard-cite-them-right`, the style name only a look
-that maps the scheme can carry; and two for `checklist`, the export and `checked`, the field a
-look must read to tell a ticked task from an open one — knowingly weaker than `super(`, since
-it names a field read rather than a call made, and no call is common to every way of drawing
-a tick —
-because the parameter alone is satisfied by a look that takes it and ignores it. `headings`' second needle is the conversion rather than the
-comparison: `n.pos().len() <=` is carried by a look that hardcoded its own depth and never
-read the key. `affiliation`'s second is the superscript a marker is rendered as, which no
-look can carry while printing the names alone. Each pair leaves the *format* off the list:
-`(1)` against `1.`, `1.1` against anything else, and how far beneath the names an
-affiliation sits, is each look's own call.
+**`core/assets/chapters.typ` is not a look.** It holds everything the looks for a document in
+chapters share: the page setup, the chapter rule, the line at the top, the front matter, the
+reference list, and every rule about figures, code, headings, equations and citations. No
+`Template` variant names it, so no `template` key selects it, and the emitter never writes its
+name: only a look file imports it. A look on it draws four things and hands them over in one
+dictionary: `front-page(title, authors, affiliations, date)`; `opening(label, title)`, where
+`label` is *Chapter 1* or `none`; `running(label, title)`, the line at the top; and
+`front: (width: …, name: …)`, the abstract's width and a function that draws what stands over
+it. Its `template` is `#let template(..args) = chaptered((…), ..args)`, and it exports the
+other five names by importing them from the shared file.
+
+**What `chaptered` does with a document.** `show heading.where(level: 1)` breaks the page,
+restarts the figure counters under `sectioned` and calls `opening`, in two columns inside a
+float over both. The opening leaves a `metadata` mark, and the page's header reads the last
+one: it calls `running` on every page after the one the mark stands on, and draws nothing on
+that page or before the first mark. **Inside a quote, a list, a term list or a footnote a
+second, scoped rule sets a `#` where it was written**, at a `##`'s size, because Typst breaks
+no page in a container; it is still counted, so the chapter after it is numbered one higher.
+A preface written as a `#` is numbered as a chapter too. The title page is a `page` call of its
+own, with no number, and is page 1, so a printed number is the PDF reader's. **`abstract` and
+`keywords` return a `metadata` value and float nothing**: `chaptered` takes both out of the
+document's own children and sets them on one page of one column, in the author's order, and a
+long abstract runs on. An emitter that wrapped the body would lose them with no error, and a
+test in `core/src/page_tests.rs` holds that it does not. That file reads the lines of each
+page, with their places and sizes, off the compiled frames. A title set a second time, in
+the line at the top, goes through `bare`, which drops its footnotes and citations.
+
+Every look exports `template`, `divider`, `abstract`, `keywords`, `diagram` and `checklist`,
+and its `template` takes `title`, `author`, `affiliation`, `columns`, `date`, `equations`,
+`figures`, `headings` and `citations` before the trailing `doc`. That is the contract, because
+`core/src/emit.rs:header` names all nine on every call and imports the first two names on every
+document, the third on one that opened an abstract, the fourth on one that opened a keywords
+block, the fifth on one that drew a diagram and the sixth on one that wrote a task list —
+including one only a cited footnote definition carries, since that flag crosses back on the
+math flag's path; a look missing one would fail the compile with an error naming neither the
+document nor the key. **The export list is six and the call is nine** — both front-matter
+blocks, the diagram and the task list cross as functions beside `divider` rather than as
+arguments, and the call stood at eight from `mpdf-001` Phase 11 until `citations` made it nine
+in `mpdf-007` Phase 5. No golden file pins it, so a test in `core/tests/golden_test.rs` reads
+each look's source — `book.typ` together with `chapters.typ` — and asserts it — one needle per
+exported name; two needles for `equations`, the parameter and `math.equation`; two for
+`figures`, the parameter and `counter(figure.where(kind:`; two for `headings`, the parameter
+and `int(headings)`; two for `affiliation`, the parameter and `super(`; and two for
+`citations`, the parameter and `harvard-cite-them-right`, the style name only a look that maps
+the scheme can carry; and two for `checklist`, the export and `checked`, the field a look must
+read to tell a ticked task from an open one — knowingly weaker than `super(`, since it names a
+field read rather than a call made, and no call is common to every way of drawing a tick —
+because the parameter alone is satisfied by a look that takes it and ignores it. `headings`'
+second needle is the conversion rather than the comparison: `n.pos().len() <=` is carried by a
+look that hardcoded its own depth and never read the key. `affiliation`'s second is the
+superscript a marker is rendered as, which no look can carry while printing the names alone.
+Each pair leaves the *format* off the list: `(1)` against `1.`, `1.1` against anything else,
+and how far beneath the names an affiliation sits, is each look's own call.
 
 `author` and `affiliation` cross as Typst *arrays* — `author`'s elements as `(name: "…", markers:
 (…))` dictionaries, through `core/src/emit.rs:typst_authors_or_none` and
@@ -1139,15 +1166,15 @@ affiliation sits, is each look's own call.
 `core/src/emit.rs:typst_string_or_none`, which renders one literal from an `Option<&str>`.
 `core/src/emit.rs:typst_array` gives a one-element array its trailing comma, because `("Iva Po")`
 is a parenthesized string and not an array at all, and an absent key crosses as `none` rather than
-`()`, because both looks guard the title block on the keys being `none`. What crosses is the
+`()`, because every look guards the title block on the keys being `none`. What crosses is the
 relation and never the typography: joining the names into one string here would hand a look a
 rendered decision it is supposed to make.
 
-Both looks answer `equations` with
+Every look answers `equations` with
 `set math.equation(numbering: if equations == "numbered" { "(1)" } else { none })`, at the
 top level of the template body with the condition inside the argument. A `set` written
 inside a scoped `if` block would compile, emit a valid PDF and number nothing, because it
-dies with the block. `(1)` is each look's own choice and the two happen to agree; the
+dies with the block. `(1)` is each look's own choice and they happen to agree; the
 emitter writes no format string anywhere. Typst numbers the block form alone, so an inline
 formula takes no number and one `$$…$$` span takes one whatever it holds — a multi-line
 `aligned` derivation is numbered once, against its lines, not once per line.
@@ -1167,7 +1194,7 @@ read `Table 1.1`. `set figure(numbering: …)` builds `numbering("1.1", counter(
 n.pos().first())` under `sectioned` and Typst's own `"1"` under `flat`.
 
 **`headings` is answered by the *same* `set heading(numbering: …)` rule, which is why there
-is one and not two.** Both looks carry it whole:
+is one and not two.** Every look carries it whole:
 
 ```typst
 set heading(numbering: if headings != "plain" {
@@ -1218,18 +1245,18 @@ bold `Abstract` label and the terms under a bold-italic `Keywords:` run-in. The 
 release sets the abstract as a standfirst under the masthead rule and prints no label, a
 press release having a lede rather than an abstract, and does label the terms in the same
 bold italic: a bare comma list under a lede reads as a stray sentence rather than as index
-terms. **The separator between two terms
+terms. `book`'s two are above. **The separator between two terms
 is each look's own**, applied with `join` over the array the emitter hands over, which is
 why `core` writes no separator at all. **No label is a `heading`**, on
 the reference list's own reasoning: one heading more than the markdown wrote withdraws every
 anchor `core/src/lib.rs:anchors_from` reports, and would take a section number under
 `headings` and restart every figure counter under `figures: sectioned`. All seven `show`
 rules reach Typst
-elements the way both looks already reach `raw` and `table.cell`, so the contract stays at
-seven. **The first four are kind-agnostic in both looks**, which is what styled and numbered
+elements the way every look already reaches `raw` and `table.cell`, so the contract stays at
+seven. **The first four are kind-agnostic in every look**, which is what styled and numbered
 a captioned table, a captioned listing and a group the day the emitter first emitted one,
 with no look edit at all. **The fifth and sixth are the only `.where(kind: …)` *rules* in
-either look** — `figures`' counter reset names all three kinds, but through
+any look** — `figures`' counter reset names all three kinds, but through
 `counter(figure.where(kind: …))`, which is a selector rather than a rule.
 
 **Where a listing sits is three rules together and none is redundant.** `figure` centres its
@@ -1239,49 +1266,50 @@ all, and a group of listings with it. The seventh then moves *both* twins 2em of
 edge — on `raw` rather than on the `figure`, because a figure rule reaches only the captioned
 one and would part the two edges again. The sixth carries the caption after the body, which
 neither of the others can, since a caption is not a `raw` block. The two `2em` resolve
-against two sizes, the code's and the caption's, so what a third look inherits is "the
+against two sizes, the code's and the caption's, so what a new look inherits is "the
 caption sits on the block's edge" rather than "both numbers are 2em".
 
-Each look answers for itself: the article separates the number from the words with a full
-stop and the press release with a dash, both set the caption beneath, the two gutters differ,
-and the two agree on where a listing sits because how code is read is not house style. The
+Each look answers for itself: the article separates the number from the words with a full stop,
+as the book does, and the press release with a dash, all set the caption beneath, the gutters
+differ, and they agree on where a listing sits because how code is read is not house style. The
 gutter rule is not optional — Typst's own default is zero, so two members would touch. Four
-tests in `core/tests/golden_test.rs` hold these, by needles over each look's source:
-`show figure` and `figure.caption` for the caption, `set grid(gutter:` for the gutter, keyed
-to the exact phrase because both looks already carry `show figure: set block(…)`,
+tests in `core/tests/golden_test.rs` hold these, by needles over each look's source: `show
+figure` and `figure.caption` for the caption, `set grid(gutter:` for the gutter, keyed to the
+exact phrase because every look already carries `show figure: set block(…)`,
 `figure.where(kind: raw): set align(left)` for the alignment — **the whole rule**, since
-`figures`' counter reset puts the selector alone in both files and a needle keyed to it
-passes with the rule deleted — and `raw.where(block: true)` with
-`figure.caption.where(kind: raw)` for the inset. The caption's position, the gutter's value,
-the alignment's direction and the inset's length are deliberately not needles.
+`figures`' counter reset puts the selector alone in both files and a needle keyed to it passes
+with the rule deleted — and `raw.where(block: true)` with `figure.caption.where(kind: raw)` for
+the inset. The caption's position, the gutter's value, the alignment's direction and the
+inset's length are deliberately not needles.
 
 **An eighth rule, `show bibliography:`, draws the label above the reference list**, and it is
-not optional either: the emitter writes `title: none`, so without it the list runs straight
-on from the last paragraph unlabelled. Both looks draw "References" and neither draws a
-`heading` — a heading here is exactly what `title: none` exists to prevent. Each sets it to
-its own rhythm: the article at 1.2em with its heading's spacing, the press release at 12pt
-and further from the text. A fourth needle, `show bibliography`, holds that each look
-answers the question; that the label is not a heading is held by
-`a_bibliography_withdraws_no_heading_anchor` instead, which compiles a one-heading document
-under each look and asserts exactly one anchor comes back — stronger than any needle over
-the source could be.
+not optional either: the emitter writes `title: none`, so without it the list runs straight on
+from the last paragraph unlabelled. Every look draws "References" and none draws a `heading` —
+a heading here is exactly what `title: none` exists to prevent. Each sets it to its own rhythm:
+the article at 1.2em with its heading's spacing, the press release at 12pt and further from the
+text, the book as a chapter's opening with no label, on a new page. A fourth needle, `show
+bibliography`, holds that each look answers the question; that the label is not a heading is
+held by `a_bibliography_withdraws_no_heading_anchor` instead, which compiles a one-heading
+document under each look and asserts exactly one anchor comes back — stronger than any needle
+over the source could be.
 
 The article's title block uses `place(scope: "parent", float: true)`, which lifts it out of
 the column grid so it spans the page; Typst supports that scope only together with `float`.
 The authors run on one line, comma-separated, each name carrying its markers as one `super()`; the
 affiliations set directly beneath them, one to a line, each behind the number that points at it;
 the date sets beneath the block. The press release sets its dateline above a flush-left title over
-a `divider`, in one column, so its masthead reads date, title, authors, affiliations. Either look
+a `divider`, in one column, so its masthead reads date, title, authors, affiliations. Every look
 omits its title block when `title`, `author`, `affiliation` and `date` are all absent — each joins
 that test, because a key the author wrote that reached no page would vanish.
 
-**Whether a marker reaches the page is the look's, read off the data rather than off a key.** Both
+**Whether a marker reaches the page is the look's, read off the data rather than off a key.** All
 compute it the same way, `author.any(one => one.markers.len() > 0)`, and apply the one answer to
 the names and the affiliations together, so a one-affiliation document that wrote no marker prints
 none rather than a `¹` for a relation its author did not need to state. With **no** affiliation the
-suppression is not the look's at all: `resolve_affiliations` has already cleared the data both read,
-so neither decides anything. Each look answers the typography for itself — the article sets its
-affiliations italic, the press release upright, the byline above them being already italic there.
+suppression is not the look's at all: `resolve_affiliations` has already cleared the data they read,
+so none decides anything. Each look answers the typography for itself — the article sets its
+affiliations italic, the press release upright, the byline above them being already italic there,
+and the book upright.
 
 **How far apart that block sets its lines is a value, and no needle pins it** — the rule that
 keeps a caption's separator and a listing's inset off the needle lists. Each look picks its
@@ -1292,7 +1320,7 @@ title-only document's gap to its `divider`. Lowering any of them would put one r
 the descenders of the one above and nothing in the suite would say so. The joins are read by hand, with `pdftotext -bbox`, and they are
 the joins *between* keys: a wrapping headline sets its own two lines tighter, deliberately.
 
-Both looks carry `show table.cell.where(y: 0): strong`, which sets a table's header row in
+Every look carries `show table.cell.where(y: 0): strong`, which sets a table's header row in
 strong type. A GFM table
 has exactly one header row and it is always the first, so row zero is the header by
 construction. Typst's own default sets it in body type, which would flatten a distinction
@@ -1305,14 +1333,15 @@ keeps its footnote insertions per column.
 
 ## The world
 
-`core/src/lib.rs:TypstWorld` holds `main.typ`, every bundled template, the math prelude,
-and the images the document names, all under `VirtualRoot::Project`. The prelude is bound
-beside the looks rather than as one of them: a `Template` variant would make it selectable
-from the `template` frontmatter key. It implements no package resolution, so no
-import can reach the network on any target. It binds every look rather than the selected one,
-so the walk never has to plumb its choice out: the looks are compile-time constants either
-way, and `core/src/lib.rs:template_source` maps each `Template` variant to its `include_str!`,
-so the same enum drives the filename and the bytes.
+`core/src/lib.rs:TypstWorld` holds `main.typ`, every bundled template, the file the chapter
+looks share, the math prelude, and the images the document names, all under
+`VirtualRoot::Project`. The prelude and `chapters.typ` are bound beside the looks rather than
+as two of them: a `Template` variant would make either selectable from the `template`
+frontmatter key. It implements no package resolution, so no import can reach the network on any
+target. It binds every look rather than the selected one, so the walk never has to plumb its
+choice out: the looks are compile-time constants either way, and
+`core/src/lib.rs:template_source` maps each `Template` variant to its `include_str!`, so the
+same enum drives the filename and the bytes.
 
 An asset rides that same virtual filesystem rather than a channel of its own, because
 `World::file` already serves the templates from it. `main.typ` sits at the virtual root,

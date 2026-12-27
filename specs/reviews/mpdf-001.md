@@ -2,6 +2,41 @@
 
 Append-only. One heading per round, newest first.
 
+### Implementation note — Phase 19 — 2026-12-27 — the gate held, and two facts the phase does not say
+
+**The gate.** Cases (1) to (6) are `core/src/page_tests.rs` and the tests the phase names in
+`core/tests/golden_test.rs`, over `book` at one and at two columns. The nine looks made
+wrong on purpose in round 3 were made again against these tests, and each fails the case
+meant for it.
+
+**Case (7), measured** by a helper written from the phase's text, over the text at `e885b30`,
+in two trees with a target directory each: the old build refused `book` and the new one
+accepted it; 84 files, 160 runs, 135 PDFs and 25 refusals on each side, every PDF
+byte-identical, and one differing line, the message of `tests/fixtures/unknown_template.md`.
+The one stand-in was `fig#2.png`, and because it is an SVG under a `.png` name both runs of
+`images.md` are among the refusals. The suite compiles that fixture with its own images.
+
+**Case (8), by eye and by position.** Every page of `samples/book/book.md` as written, with
+`columns: 2` and with `headings: plain`: 14, 12 and 13 pages. Nothing overlaps or is cut, and
+what passes the margin is punctuation that Typst hangs there. Above the page number, all 14
+pages as written match the pages the author chose, pixel for pixel at 144 dpi.
+
+**The 0.5cm under a title is 0.66cm in a chapter's opening.** The value in the table is the one
+in `core/assets/book.typ`, and it holds under *Abstract* and *References*. Under a
+chapter's title 18.7pt stand between the baseline and the rule, because the opening is drawn
+inside the heading, and `show heading: set block(above: 1.7em, …)` reaches the rule under the
+title too. The chosen pages have the same distance, so it is left as they are.
+
+**A second fault of OQ-17's kind, older than this phase.** A note first cited at the *end* of a
+heading is safe only while it is cited once. `# One[^n]` with a second `[^n]` in the text
+fails the compile under `article` and `press-release` alike, with *"referenced element should
+be a footnote"*: the label the emitter writes after the first reference lands on the heading.
+It is not fixed here.
+
+**Departures from the prototype:** the abstract's small centred name is left out of
+`core/assets/chapters.typ`, since only Phase 20's looks draw it, and the mark an opening leaves
+has no flag for a part that sets no line at the top, since only Phase 22 needs one.
+
 ### Round 3 — Phase 19 only — 2026-12-27 — the same generalist, resumed with the author's changelog — **READY (converged)**
 
 Verdict: `READY`, zero blocking. Phase 19's `reviewed` is set to 2026-12-27. Converged in

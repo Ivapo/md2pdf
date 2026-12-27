@@ -100,7 +100,7 @@ phases:
     by: null
   - name: "Phase 19 — the book look, and the file the chapter looks share"
     reviewed: 2026-12-27
-    shipped: null
+    shipped: 2026-12-27
     cut: null
     by: null
   - name: "Phase 20 — novel and thesis"
