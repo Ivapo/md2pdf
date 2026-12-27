@@ -12,6 +12,8 @@ sources:
   - core/assets/template.typ
   - core/assets/press-release.typ
   - core/assets/book.typ
+  - core/assets/novel.typ
+  - core/assets/thesis.typ
   - core/assets/chapters.typ
   - cli/src/main.rs
 covers: >
@@ -39,7 +41,7 @@ covers: >
   compile reports,
   the Typst world and its bundled fonts, the CLI contract, and the fetch the CLI makes when
   asked and the guards it keeps
-max_lines: 1451
+max_lines: 1469
 generated: 2026-09-04
 ---
 
@@ -437,8 +439,9 @@ floats, since only a caption gives a reader the number to find a float by. Two t
 `core/src/lib.rs` read each image's width and each figure's scope off the introspector and hold
 them to the rule in every look at one and two columns: one over six flowcharts and sequence
 diagrams, one in each band, and one over the class, state and ER fixtures, which stay in their
-column — the ER diagram, too wide at caption size, by the 8pt tolerance — but in `book` at two
-columns, whose 190.5pt column is under the tolerance and floats the ER diagram.
+column — the ER diagram, too wide at caption size, by the 8pt tolerance — but in `book`,
+`novel` and `thesis` at two columns, whose 190.5pt column is under the tolerance and floats the
+ER diagram.
 
 ## Images and their files
 
@@ -965,8 +968,8 @@ marks and the list take the one rule. Under `numeric` the forms still render —
 
 Eleven keys, all optional: `title`, a string; `author` and `affiliation`, lists; `date`, a
 free string the template typesets verbatim; `columns`, `1` or `2`; `template`, the look,
-`article`, `press-release` or `book`; `equations`, `plain` or `numbered`; `figures`, `flat` or
-`sectioned`; `headings`, `plain` or a depth `1`–`6`; `citations`, `numeric` or
+`article`, `press-release`, `book`, `novel` or `thesis`; `equations`, `plain` or `numbered`;
+`figures`, `flat` or `sectioned`; `headings`, `plain` or a depth `1`–`6`; `citations`, `numeric` or
 `author-date`; and `bibliography`, a path. An absent
 block is valid, and `core/src/frontmatter.rs:Frontmatter::default` gives the article look,
 no title block, no author, no affiliation, no date, one column, no equation numbers, flat
@@ -1099,9 +1102,10 @@ Quotation marks in body text are **not** escaped. Every look sets
 
 ## The templates
 
-Three looks are bundled, and `core/src/frontmatter.rs:Template` names them:
+Five looks are bundled, and `core/src/frontmatter.rs:Template` names them:
 `core/assets/template.typ` is `article`, the default, `core/assets/press-release.typ` is
-`press-release`, and `core/assets/book.typ` is `book`, for a document in chapters. Each owns
+`press-release`, and `core/assets/book.typ`, `core/assets/novel.typ` and
+`core/assets/thesis.typ` are `book`, `novel` and `thesis`, for a document in chapters. Each owns
 all styling — page, fonts, heading style, title block, column count — and the emitter passes
 the frontmatter through and adds no styling of its own, so a new look is a new `.typ` file
 and one enum variant.
@@ -1115,7 +1119,23 @@ dictionary: `front-page(title, authors, affiliations, date)`; `opening(label, ti
 `label` is *Chapter 1* or `none`; `running(label, title)`, the line at the top; and
 `front: (width: …, name: …)`, the abstract's width and a function that draws what stands over
 it. Its `template` is `#let template(..args) = chaptered((…), ..args)`, and it exports the
-other five names by importing them from the shared file.
+other five names by importing them from the shared file. The shared file also holds
+`small-name`, the small centred *Abstract* that `novel` and `thesis` hand over as `name`; `book`
+draws its own.
+
+**What each of the three draws**, over one behaviour. `book` is flush left and bold: a thick line
+over the title, the affiliations and the date at the foot, an opening at the top of the text over
+a line, and the title over a thin line at the top of the other pages. `novel` is centred and
+light: a short grey line under the title, the date at the foot, an opening 2.6cm down with
+*Chapter 1* in small capitals and no line, and the title alone in italics at the top. `thesis`
+sets the title between two lines with everything together, opens a chapter flush right 1.6cm down
+over a line, and puts *Chapter 1* at the left and the title at the right over a thin line at the
+top; a title too long for that line runs on to a second, which begins at the left. `novel` and
+`thesis` set the abstract and the keywords at 85% of the text's width, `book` at all of it. An
+opening is drawn inside its heading, so `show heading: set block(…)` reaches it: the line under a
+chapter's title stands 1.7em below it in `book` and `thesis`, more than either file writes, and
+the space after an opening is added to what the look writes last. A test in
+`core/src/page_tests.rs` holds `novel` and `thesis` to their values, position by position.
 
 **What `chaptered` does with a document.** `show heading.where(level: 1)` breaks the page,
 restarts the figure counters under `sectioned` and calls `opening`, in two columns inside a
@@ -1145,7 +1165,7 @@ document nor the key. **The export list is six and the call is nine** — both f
 blocks, the diagram and the task list cross as functions beside `divider` rather than as
 arguments, and the call stood at eight from `mpdf-001` Phase 11 until `citations` made it nine
 in `mpdf-007` Phase 5. No golden file pins it, so a test in `core/tests/golden_test.rs` reads
-each look's source — `book.typ` together with `chapters.typ` — and asserts it — one needle per
+each look's source — a chapter look's together with `chapters.typ` — and asserts it — one needle per
 exported name; two needles for `equations`, the parameter and `math.equation`; two for
 `figures`, the parameter and `counter(figure.where(kind:`; two for `headings`, the parameter
 and `int(headings)`; two for `affiliation`, the parameter and `super(`; and two for
@@ -1245,7 +1265,7 @@ bold `Abstract` label and the terms under a bold-italic `Keywords:` run-in. The 
 release sets the abstract as a standfirst under the masthead rule and prints no label, a
 press release having a lede rather than an abstract, and does label the terms in the same
 bold italic: a bare comma list under a lede reads as a stray sentence rather than as index
-terms. `book`'s two are above. **The separator between two terms
+terms. The chapter looks' two are above. **The separator between two terms
 is each look's own**, applied with `join` over the array the emitter hands over, which is
 why `core` writes no separator at all. **No label is a `heading`**, on
 the reference list's own reasoning: one heading more than the markdown wrote withdraws every
@@ -1270,7 +1290,7 @@ against two sizes, the code's and the caption's, so what a new look inherits is 
 caption sits on the block's edge" rather than "both numbers are 2em".
 
 Each look answers for itself: the article separates the number from the words with a full stop,
-as the book does, and the press release with a dash, all set the caption beneath, the gutters
+as the chapter looks do, and the press release with a dash, all set the caption beneath, the gutters
 differ, and they agree on where a listing sits because how code is read is not house style. The
 gutter rule is not optional — Typst's own default is zero, so two members would touch. Four
 tests in `core/tests/golden_test.rs` hold these, by needles over each look's source: `show
@@ -1287,7 +1307,7 @@ not optional either: the emitter writes `title: none`, so without it the list ru
 from the last paragraph unlabelled. Every look draws "References" and none draws a `heading` —
 a heading here is exactly what `title: none` exists to prevent. Each sets it to its own rhythm:
 the article at 1.2em with its heading's spacing, the press release at 12pt and further from the
-text, the book as a chapter's opening with no label, on a new page. A fourth needle, `show
+text, the chapter looks as an opening of their own with no label, on a new page. A fourth needle, `show
 bibliography`, holds that each look answers the question; that the label is not a heading is
 held by `a_bibliography_withdraws_no_heading_anchor` instead, which compiles a one-heading
 document under each look and asserts exactly one anchor comes back — stronger than any needle
@@ -1308,8 +1328,8 @@ the names and the affiliations together, so a one-affiliation document that wrot
 none rather than a `¹` for a relation its author did not need to state. With **no** affiliation the
 suppression is not the look's at all: `resolve_affiliations` has already cleared the data they read,
 so none decides anything. Each look answers the typography for itself — the article sets its
-affiliations italic, the press release upright, the byline above them being already italic there,
-and the book upright.
+affiliations italic, as `novel` and `thesis` do, the press release upright, the byline above them
+being already italic there, and `book` upright.
 
 **How far apart that block sets its lines is a value, and no needle pins it** — the rule that
 keeps a caption's separator and a listing's inset off the needle lists. Each look picks its

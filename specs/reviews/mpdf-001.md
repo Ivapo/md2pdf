@@ -2,6 +2,41 @@
 
 Append-only. One heading per round, newest first.
 
+### Implementation note — Phase 20 — 2026-12-27 — the gate held, and every prediction with it
+
+**The gate.** Cases (1) to (3) are `core/src/page_tests.rs`, the two diagram tests in
+`core/src/lib.rs` and the fifteen tests by name, over the six rows of the chapter looks. Case
+(2) is `novel_and_thesis_are_drawn_to_the_values`: the phase's three tables stand in it as
+rows, with each part's size, weight, slope and colour. It compares a title page whole and
+every other page down to its last row, and it counts the rules on each page, which is what
+holds *none*.
+
+**The nineteen looks the review made wrong were run against that test**, in a copy with a
+switch that loads a look from a folder. Each fails it, and the right looks pass through the
+same switch.
+
+**Case (4), measured**, the build at `aed3d15` against the build of this phase's code, in two
+trees with a target directory each, over the text at `aed3d15`. The old build refused `novel` and
+`thesis` and the new one accepted both. 88 files, 167 runs, 136 PDFs and 31 refusals on each
+side, every PDF byte-identical, and one differing line, the message of
+`tests/fixtures/unknown_template.md`. The one stand-in image was `fig#2.png`. `git diff` names
+none of the untouched files, and in `chapters.typ` it shows `small-name`, its comment and no
+line removed.
+
+**Case (5), by eye and by position.** Every page of `samples/book/book.md` under both looks, as
+written, with `columns: 2` and with `headings: plain`: 14, 12 and 14 pages in each, 80 in
+all. The title page, the openings and the line at the top are as the values say, nothing
+overlaps or is cut, and at two columns the title page is one column and an opening spans both.
+What passes the right margin is a full stop, a comma, a colon or a hyphen that Typst hangs
+there, by 2.04pt at most.
+
+**Predictions.** All three hold. The suite goes from 343 passed to 344, since case (2) is one
+new test.
+
+**Measured for `book`, at the author's request.** The space under the line of its openings is
+more than the 0.7cm in Phase 19's table, for the reason this phase gives for its own looks. The
+distances are in a note under that table.
+
 ### Round 3 — Phase 20 only — 2026-12-27 — the same generalist, resumed with the author's changelog — **READY (converged)**
 
 Verdict: `READY`, zero blocking. Phase 20's `reviewed` is set to 2026-12-27. A confirming

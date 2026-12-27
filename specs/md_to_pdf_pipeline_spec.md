@@ -105,7 +105,7 @@ phases:
     by: null
   - name: "Phase 20 — novel and thesis"
     reviewed: 2026-12-27
-    shipped: null
+    shipped: 2026-12-27
     cut: null
     by: null
   - name: "Phase 21 — how paragraphs are set apart"
@@ -3431,6 +3431,12 @@ them and does not pick others. Where a value is not listed, it is the article's.
 > under *Abstract* and *References*. The page is right. A chapter's opening is drawn inside
 > the heading, so the block spacing that `show heading` sets reaches the rule under the
 > title too.
+>
+> *(Note, 2026-12-27.)* The 0.7cm at the end of the same row is not the distance on the page
+> either, because the space after an opening is added to it. Measured from the line to the
+> top of the capitals below: under a chapter's title 1.05cm at one column and 1.09cm at two;
+> under *References* 1.15cm and 1.09cm; under *Abstract*, whose page always has one column,
+> 1.15cm. The page is right, and `book.typ` does not change.
 
 No title page, opening or heading is hyphenated, and no title page or opening is
 justified. In two columns the opening is a float over both, with 1em of clearance.
@@ -3729,7 +3735,7 @@ An opening is drawn inside its heading, where `show heading: set block(above: 1.
     two columns, the same as `book`, since page and caption size are the shared file's.
     `BUNDLED_TEMPLATES` reads each new look together with `chapters.typ`, as it does `book`.
   - **All fifteen tests Phase 19 named gain both looks.** Eight of them take `book` from
-    `core/tests/golden_test.rs:in_book`: the five that count anchors, and the citation, the
+    the helper `in_book` *(since this phase `core/tests/golden_test.rs:in_chapter_looks`)*: the five that count anchors, and the citation, the
     sectioned-figures and the numbered-headings fixtures. The helper is renamed and gives
     the three chapter looks at one and two columns, and the eight loop over what it gives.
     They are worth it here: an opening, a running line or a name drawn as a `heading` would
