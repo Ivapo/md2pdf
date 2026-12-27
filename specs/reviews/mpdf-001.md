@@ -2,6 +2,76 @@
 
 Append-only. One heading per round, newest first.
 
+### Round 3 — Phase 19 only — 2026-12-27 — the same generalist, resumed with the author's changelog — **READY (converged)**
+
+Verdict: `READY`, zero blocking. Phase 19's `reviewed` is set to 2026-12-27. Converged in
+three rounds, the last the cap allows.
+
+Round 2's blocker and its five slips are confirmed in the file, and nothing new was raised.
+
+**Measured by the author, on a copy of the prototype with the gate cases as they now read:**
+- Case (7), by a helper written from the phase's text alone, in two target directories: 84
+  files, 160 runs, 135 PDFs and 25 refusals on each side, one differing line, the message
+  of `unknown_template.md`. The old build refused `book` and the new one accepted it. The
+  one stand-in image was `fig#2.png`.
+- Cases (2), (3) and (5) as tightened, and (4) with its `##`, pass at one and two columns.
+  The five anchor fixtures return 1, 1, 1, 3 and 5 anchors under `book`. The workspace
+  suite passes with no golden edited.
+- Nine looks were made wrong on purpose, and each fails the case meant for it: a chapter's
+  own title on the page it opens, and the previous chapter's there (2); a numbered title
+  page (2); a citation kept in the line at the top (2); the abstract always first (3); the
+  abstract set in a column (3); the front matter not found (3); a reset at `##` (4); an inner
+  heading's title at the top of the next page (5).
+
+### Round 2 — Phase 19 only — 2026-12-27 — the same generalist, resumed with the author's changelog — **NOT READY**
+
+All four of round 1's blockers are resolved in the file. One new blocker, made by a fix:
+
+- **B1: "Where a value is not listed, it is the article's" was wrong for three values.**
+  The article sets the abstract and keywords at 9pt and its affiliations in italics; the
+  pages the author chose have 11pt and upright. No gate case would have caught it.
+  Accepted: the table names all three. The reviewer compared the rest of the article's
+  rules with the prototype and found no other difference.
+
+Non-blocking, all accepted: the gap with keywords above the abstract is 1cm more than the
+0.6em, not 1cm; the sweep covers the two test folders; case (7) searches `tests/` before
+`samples/`; the line at the top's 0.45em is of the text's 11pt. A sentence the author had
+added, that a drawn heading must set `sticky: true` again, was false and is removed:
+`typst-library`'s `heading.rs` sets it by a rule of its own.
+
+### Round 1 — Phase 19 only — 2026-12-27 — one fresh generalist with repo access — **NOT READY**
+
+Round 0: the phase produces the observable. `template: book` typesets the user's markdown
+as a book. It is the right thing to build because the author asked for it, saw the pages
+and chose this design. Only whether it can be built as written was under review.
+
+The round was read and computed, not built: another project held the machine. The builds
+came between rounds 1 and 2, by the author.
+
+- **B1: the phase never said what `book` looks like.** Its drawings stood only in Phase
+  20's table, and its sizes nowhere. Accepted: two tables of values, copied from the pages
+  the author chose from.
+- **B2: case (7) could not be run from the text.** It named no file set, no way to supply
+  the images test code supplies, and no rule for a refusal. Its 132 runs came from four
+  folders of the seven. Its proof of which build is which passed with the old build on both
+  sides. Accepted: the case states all of it, and proves both builds.
+- **B3: cases (2), (3) and (4) passed on wrong pages.** Chapter 2 could open under chapter
+  1's title, the title page could carry a number, the abstract could stand above keywords
+  written first or in one column of two, and counters could restart at every `##`.
+  Accepted: each case now forbids its page.
+- **B4: the test bullet did not match the tests.** Of the anchor tests it described, one
+  names two looks and four compile the article alone, and sectioned figures were missing.
+  Accepted: fifteen tests by name.
+
+Non-blocking, all accepted: case (6) says it guards the joining of files and not the look;
+a citation joins the footnote in case (2)'s title; case (5) checks the inner heading's size,
+number and the next page's top; case (8) says what the eye looks for; the sweep for "both
+looks" is wider; the fields of `front` are named; OQ-17 is cited where it matters. Case (3)
+gains a master with a section and a bibliography, so an emitter that wrapped the text for
+some documents alone would be caught. Nothing was rejected.
+
+The phase is one plan-mode pass. The sample and the README are where it would split.
+
 ### Round 2 — Phase 18 only — 2026-09-25 — the same generalist, resumed with the author's changelog — **READY (converged)**
 
 A confirming round: round 1 was already `READY`, and the author folded three non-blocking
