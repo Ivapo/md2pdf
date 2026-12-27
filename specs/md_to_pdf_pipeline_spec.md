@@ -838,22 +838,47 @@ described.
   every clause of its gate reads the committed file, whatever that file says — and the
   question becomes real the first time a dependency is added or removed. Named here so
   that phase meets it as a recorded question rather than a discovery.
-- **OQ-16** — how does an author ask for a contents page? *(design call, raised by Phase 22,
-  open for the author)* Three answers were weighed.
-  - **Always there in a chapter look.** No key, nothing to learn. But a novel often has
-    none, short course notes need none, and an author who wants it gone has no way to say
-    so. The depth would be fixed too.
-  - **A key on every document, as an argument.** It fits the rule so far, that the author
-    decides whether and the look decides how. It moves every golden file and asks two
-    looks about a page they do not have.
-  - **A key that crosses only when asked.** *Recommended:* `contents: 2`, the deepest level
-    it lists, or `none`, the default. The same rule, no golden moves, and it reads like
-    `headings: 2`. An article that writes it gets an error, and could be given the page
-    later without a new key.
+- **OQ-16** — ~~how does an author ask for a contents page? Three answers were weighed.
+  Always there in a chapter look: no key, nothing to learn, but a novel often has none,
+  short course notes need none, an author who wants it gone has no way to say so, and the
+  depth would be fixed too. A key on every document, as an argument: it fits the rule so
+  far, that the author decides whether and the look decides how, but it moves every golden
+  file and asks two looks about a page they do not have. A key that crosses only when
+  asked, which was recommended: the same rule, no golden moves, and it reads like
+  `headings: 2`. The default was open as much as the key. Design call, raised by Phase
+  22.~~ **RESOLVED (2026-12-27), by the author, before Phase 22's review: a key that
+  crosses only when asked.** `contents: 2` names the deepest level the page lists. `none`
+  is the default in every look, so a document that says nothing never gets a page it did
+  not ask for. `article` and `press-release` refuse any depth, with the error Phase 22
+  gives, and could be given the page later without a new key.
+- **OQ-17** — how is a footnote inside a heading set without breaking the heading?
+  *(defect in shipped work, found while drafting Phase 19, measured 2026-12-27 on the
+  shipped engine under both `article` and `press-release`)* The smallest document that
+  shows it:
 
-  What is open is the default as much as the key: `none` keeps a document that says
-  nothing free of a page it did not ask for, and a look that brought `2` by default would
-  still let `none` remove it.
+  ```markdown
+  # One[^n] two
+
+  [^n]: Note.
+  ```
+
+  The heading comes out as *One¹* alone, and *two* falls out of it into a body paragraph
+  of its own. There is no error. The source is `= One#footnote[Note.]<fn-1> two`: Typst
+  ends a heading at a label, and the emitter writes one after a footnote's first
+  reference. So a note at the *end* of a heading is safe, and so is a second reference to
+  a note already cited, which writes no label. The heading keeps its anchor.
+
+  A second defect sits beside it: **a `#` inside a footnote's definition costs the
+  document every anchor it has.** `text[^n]` with `[^n]: # Inside` compiles, sets
+  *Inside* as a heading in the note, and returns no anchor for any heading. Typst counts
+  that heading and the emitter does not: a definition hands back its images, names and
+  citations, but not its headings, and `core/src/lib.rs:anchors_from` answers an empty
+  list when the two counts differ.
+
+  Both are in every look and older than Phases 19 to 22, which neither fix nor worsen
+  them. **Decided by the author on 2026-12-27: the footnote inside a heading gets a phase
+  of its own, after the release those four go out in.** Open is how it is fixed, and
+  whether the second defect goes with it.
 
 ## 4. Implementation phases
 
@@ -3591,8 +3616,8 @@ in and closes the gap above it, in every look.*
   spec owns. So a phase.
 
 **Decided.** `paragraphs` takes `spaced`, the default in every look, or `indented`. The
-author offered the names for replacement and they are kept: each says what the reader
-sees, and neither names a Typst parameter. Under `indented`, the first paragraph after a
+author decided on 2026-12-27 that the three names are final: each says what the reader
+sees, and none of them names a Typst parameter. Under `indented`, the first paragraph after a
 heading is not set in, as in printed books.
 
 - **Scope: the key.** `core/src/frontmatter.rs` gains `Paragraphs`, on `Equations`' shape,
@@ -3694,10 +3719,9 @@ chapters and sections with their page numbers, and the reference list with its o
   reader about the project, so it gets a dated note that points here. **Step 2.** A page a
   look sets, asked for in the frontmatter: this spec's subject twice over.
 
-- **How an author asks: recommended, and open as OQ-16.** The phase is written for the
-  recommendation, a key: `contents: 2`, the deepest level listed, `1` to `6`, or `none`,
-  the default. If the author answers otherwise, the key's scope and case (5) change and
-  the page does not.
+- **How an author asks: decided by the author on 2026-12-27, in OQ-16's resolution.** A
+  key: `contents: 2`, the deepest level listed, `1` to `6`, or `none`, the default in every
+  look.
 
 - **Is it one phase with Phase 21? No.** That was asked because a key moves every golden
   file, and moving them twice is waste. This key moves none. It crosses as a **function
