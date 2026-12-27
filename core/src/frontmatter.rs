@@ -23,11 +23,19 @@ pub(crate) enum Template {
     Article,
     PressRelease,
     Book,
+    Novel,
+    Thesis,
 }
 
 impl Template {
     /// Every bundled look. The world binds all of them.
-    pub const ALL: [Template; 3] = [Template::Article, Template::PressRelease, Template::Book];
+    pub const ALL: [Template; 5] = [
+        Template::Article,
+        Template::PressRelease,
+        Template::Book,
+        Template::Novel,
+        Template::Thesis,
+    ];
 
     /// The name a document writes in the `template` key.
     pub fn name(self) -> &'static str {
@@ -35,6 +43,8 @@ impl Template {
             Template::Article => "article",
             Template::PressRelease => "press-release",
             Template::Book => "book",
+            Template::Novel => "novel",
+            Template::Thesis => "thesis",
         }
     }
 
@@ -47,6 +57,8 @@ impl Template {
             Template::Article => "template.typ",
             Template::PressRelease => "press-release.typ",
             Template::Book => "book.typ",
+            Template::Novel => "novel.typ",
+            Template::Thesis => "thesis.typ",
         }
     }
 
@@ -60,6 +72,8 @@ impl Template {
             Template::Article => 1,
             Template::PressRelease => 1,
             Template::Book => 1,
+            Template::Novel => 1,
+            Template::Thesis => 1,
         }
     }
 
@@ -737,6 +751,8 @@ mod tests {
             ("article", Template::Article),
             ("press-release", Template::PressRelease),
             ("book", Template::Book),
+            ("novel", Template::Novel),
+            ("thesis", Template::Thesis),
         ] {
             let out = parse(&format!("template: {name}\n"), 2).unwrap();
             assert_eq!(out.template, template);
@@ -749,6 +765,8 @@ mod tests {
         assert_eq!(parse("template: article\n", 2).unwrap().columns, 1);
         assert_eq!(parse("template: press-release\n", 2).unwrap().columns, 1);
         assert_eq!(parse("template: book\n", 2).unwrap().columns, 1);
+        assert_eq!(parse("template: novel\n", 2).unwrap().columns, 1);
+        assert_eq!(parse("template: thesis\n", 2).unwrap().columns, 1);
     }
 
     /// An explicit count wins over the convention, whichever order they sit in.
@@ -775,6 +793,8 @@ mod tests {
                 assert!(problem.contains("article"), "problem was: {problem}");
                 assert!(problem.contains("press-release"), "problem was: {problem}");
                 assert!(problem.contains("book"), "problem was: {problem}");
+                assert!(problem.contains("novel"), "problem was: {problem}");
+                assert!(problem.contains("thesis"), "problem was: {problem}");
             }
             other => panic!("expected a Frontmatter error, got {other:?}"),
         }

@@ -920,6 +920,8 @@ fn template_source(template: Template) -> &'static str {
         Template::Article => include_str!("../assets/template.typ"),
         Template::PressRelease => include_str!("../assets/press-release.typ"),
         Template::Book => include_str!("../assets/book.typ"),
+        Template::Novel => include_str!("../assets/novel.typ"),
+        Template::Thesis => include_str!("../assets/thesis.typ"),
     }
 }
 
@@ -1162,13 +1164,17 @@ mod tests {
 
     /// What the frontmatter gains, then the look's caption size in pt, its
     /// margin in cm, and the column count that results.
-    const LOOKS: [(&str, f64, f64, f64); 6] = [
+    const LOOKS: [(&str, f64, f64, f64); 10] = [
         ("columns: 2\n", 9.0, 2.5, 2.0),
         ("", 9.0, 2.5, 1.0),
         ("template: press-release\n", 9.5, 3.0, 1.0),
         ("template: press-release\ncolumns: 2\n", 9.5, 3.0, 2.0),
         ("template: book\n", 9.5, 3.5, 1.0),
         ("template: book\ncolumns: 2\n", 9.5, 3.5, 2.0),
+        ("template: novel\n", 9.5, 3.5, 1.0),
+        ("template: novel\ncolumns: 2\n", 9.5, 3.5, 2.0),
+        ("template: thesis\n", 9.5, 3.5, 1.0),
+        ("template: thesis\ncolumns: 2\n", 9.5, 3.5, 2.0),
     ];
     const FLOOR: f64 = 8.0;
     const LABEL_PX: f64 = 16.0;
@@ -1237,8 +1243,8 @@ mod tests {
     /// as preconditions**: a renderer that moved a diagram out of its band then
     /// fails as a precondition, loudly, rather than as a wrong placement. The
     /// rule is then computed here from each look's own literals and compared,
-    /// within 0.01 pt, in all six configurations — which is what pins the
-    /// literals of `press-release` and `book` as well as `article`'s. #3 is the case a look
+    /// within 0.01 pt, in all ten configurations — which is what pins the
+    /// literals of `press-release` and `chapters.typ` as well as `article`'s. #3 is the case a look
     /// that dropped the float fails, and #2 the one that dropped the tolerance;
     /// between them and `press-release`'s two columns the floor is pinned to
     /// (7.93, 8.46] pt.
@@ -1338,8 +1344,8 @@ mod tests {
 
             // The rule restated above could share a mistake with the look's, so
             // the outcomes the spec names are held as well: in two columns,
-            // `article` floats #3, #4 and #6, and `press-release` and `book`,
-            // whose columns are narrower, #2 besides; in one column nothing floats.
+            // `article` floats #3, #4 and #6, and the other looks, whose
+            // columns are narrower, #2 besides; in one column nothing floats.
             let floated: Vec<usize> = captioned
                 .iter()
                 .filter(|(_, wide)| *wide)
@@ -1378,13 +1384,13 @@ mod tests {
     /// its 16 px labels at 8 pt or more, so a look that dropped the tolerance
     /// floats it across the page. **The bands are asserted first, as
     /// preconditions**, then every width and scope is held to the rule in all
-    /// six configurations, and then the outcomes the gate names: nothing floats
+    /// ten configurations, and then the outcomes the gate names: nothing floats
     /// in the first two looks — the ER diagram, at 404 px, is inside
-    /// `press-release`'s narrower band at two columns as well — and in `book` at
-    /// two columns the ER diagram alone does, because that column is 190.5 pt
-    /// against `press-release`'s 204.1 and its labels would fall under 8 pt in
-    /// it. In `article` at two columns
-    /// the ER diagram is the column's width with its labels between 8 and 9 pt.
+    /// `press-release`'s narrower band at two columns as well — and in the
+    /// three chapter looks at two columns the ER diagram alone does, because
+    /// their column is 190.5 pt against `press-release`'s 204.1 and its labels
+    /// would fall under 8 pt in it. In `article` at two columns the ER diagram is
+    /// the column's width with its labels between 8 and 9 pt.
     #[test]
     fn the_narrow_families_take_the_column_and_er_the_tolerance() {
         use typst::foundations::Value;

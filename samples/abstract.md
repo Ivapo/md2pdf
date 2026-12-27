@@ -20,7 +20,7 @@ a centred `Abstract` label and sets it narrower than the page; the press
 release look sets the same words as a standfirst under the masthead rule and
 prints no label at all, because a press release has a lede rather than an
 abstract. Convert this file with `template: press-release` in the frontmatter
-to see both. The book look gives it a page of its own.
+to see both. The book, novel and thesis looks give it a page of its own.
 
 :::
 

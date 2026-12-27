@@ -691,7 +691,15 @@ fn a_template_name_outside_the_set_exits_non_zero_and_lists_the_names() {
     assert!(!out.status.success(), "the run should have failed");
 
     let stderr = String::from_utf8(out.stderr).unwrap();
-    for needle in ["template", "article", "press-release", "book", "line 3"] {
+    for needle in [
+        "template",
+        "article",
+        "press-release",
+        "book",
+        "novel",
+        "thesis",
+        "line 3",
+    ] {
         assert!(stderr.contains(needle), "stderr: {stderr}");
     }
 }

@@ -123,21 +123,41 @@ const BOOK_TEMPLATE_TYP: &str = concat!(
     include_str!("../assets/book.typ"),
     include_str!("../assets/chapters.typ")
 );
-const BUNDLED_TEMPLATES: [(&str, &str); 3] = [
+const NOVEL_TEMPLATE_TYP: &str = concat!(
+    include_str!("../assets/novel.typ"),
+    include_str!("../assets/chapters.typ")
+);
+const THESIS_TEMPLATE_TYP: &str = concat!(
+    include_str!("../assets/thesis.typ"),
+    include_str!("../assets/chapters.typ")
+);
+const BUNDLED_TEMPLATES: [(&str, &str); 5] = [
     ("template.typ", TEMPLATE_TYP),
     ("press-release.typ", PRESS_RELEASE_TEMPLATE_TYP),
     ("book.typ", BOOK_TEMPLATE_TYP),
+    ("novel.typ", NOVEL_TEMPLATE_TYP),
+    ("thesis.typ", THESIS_TEMPLATE_TYP),
 ];
 
-/// A document under the book look, at one column and at two: what its frontmatter
-/// gains, and the same with `columns: 2`. The document opens a frontmatter block
-/// that names no `template` and no `columns`.
-fn in_book(md: &str) -> [(String, &'static str); 2] {
+/// A document under each look for a document in chapters, at one column and at two:
+/// what its frontmatter gains, and which look that is. The document opens a
+/// frontmatter block that names no `template` and no `columns`.
+fn in_chapter_looks(md: &str) -> [(String, &'static str); 6] {
     [
         ("template: book\n", "the book look"),
         (
             "template: book\ncolumns: 2\n",
             "the book look in two columns",
+        ),
+        ("template: novel\n", "the novel look"),
+        (
+            "template: novel\ncolumns: 2\n",
+            "the novel look in two columns",
+        ),
+        ("template: thesis\n", "the thesis look"),
+        (
+            "template: thesis\ncolumns: 2\n",
+            "the thesis look in two columns",
         ),
     ]
     .map(|(keys, what)| (md.replacen("---\n", &format!("---\n{keys}"), 1), what))
@@ -624,11 +644,14 @@ fn the_task_list_golden_carries_one_call_per_list() {
 #[test]
 fn the_task_list_fixture_compiles_to_a_pdf_in_every_look() {
     let press_release = format!("---\ntemplate: press-release\n---\n{TASK_LIST_MD}");
-    let book = format!("---\ntemplate: book\n---\n{TASK_LIST_MD}");
+    let [book, novel, thesis] = ["book", "novel", "thesis"]
+        .map(|look| format!("---\ntemplate: {look}\n---\n{TASK_LIST_MD}"));
     for (md, look) in [
         (TASK_LIST_MD, "the article"),
         (press_release.as_str(), "the press release"),
         (book.as_str(), "the book"),
+        (novel.as_str(), "the novel"),
+        (thesis.as_str(), "the thesis"),
     ] {
         let pdf = md_to_pdf(md, &[]).unwrap_or_else(|e| panic!("{look}: {e}"));
         assert!(pdf.starts_with(b"%PDF"), "{look}: the output is not a PDF");
@@ -1841,7 +1864,14 @@ fn a_template_name_outside_the_set_is_an_error_that_lists_the_names() {
             problem,
         }) => {
             assert_eq!(line, 3);
-            for needle in ["template", "article", "press-release", "book"] {
+            for needle in [
+                "template",
+                "article",
+                "press-release",
+                "book",
+                "novel",
+                "thesis",
+            ] {
                 assert!(problem.contains(needle), "problem was: {problem}");
             }
         }
@@ -3883,7 +3913,7 @@ fn citations_press_release_fixture_matches_its_golden_file() {
     );
 }
 
-/// Both fixtures compile, and one of them under the book look as well, and the
+/// Both fixtures compile, and one of them under the chapter looks as well, and the
 /// compile is the assertion.
 ///
 /// **It is stronger than "it runs".** `#cite` compiles only when its key
@@ -3897,14 +3927,17 @@ fn citations_press_release_fixture_matches_its_golden_file() {
 /// where `#cite(label("…"))` carries any key a bibliography file holds.
 #[test]
 fn each_citation_fixture_compiles_to_a_pdf() {
-    let [book, book_in_two] = in_book(CITATIONS_MD);
     for (md, what) in [
-        (CITATIONS_MD, "the article look"),
-        (CITATIONS_PRESS_RELEASE_MD, "the press-release look"),
-        (&book.0, book.1),
-        (&book_in_two.0, book_in_two.1),
-    ] {
-        let pdf = md_to_pdf(md, &citations_assets()).unwrap();
+        (CITATIONS_MD.to_string(), "the article look"),
+        (
+            CITATIONS_PRESS_RELEASE_MD.to_string(),
+            "the press-release look",
+        ),
+    ]
+    .into_iter()
+    .chain(in_chapter_looks(CITATIONS_MD))
+    {
+        let pdf = md_to_pdf(&md, &citations_assets()).unwrap();
         assert!(pdf.starts_with(b"%PDF"), "{what} is not a PDF");
         assert!(pdf.len() > 1000, "{what} is suspiciously small");
     }
@@ -3923,14 +3956,17 @@ fn each_citation_fixture_compiles_to_a_pdf() {
 /// markdown heading, so both must report exactly one anchor.
 #[test]
 fn a_bibliography_withdraws_no_heading_anchor() {
-    let [book, book_in_two] = in_book(CITATIONS_MD);
     for (md, what) in [
-        (CITATIONS_MD, "the article look"),
-        (CITATIONS_PRESS_RELEASE_MD, "the press-release look"),
-        (&book.0, book.1),
-        (&book_in_two.0, book_in_two.1),
-    ] {
-        let rendered = md_to_pdf_with_anchors(md, &citations_assets()).unwrap();
+        (CITATIONS_MD.to_string(), "the article look"),
+        (
+            CITATIONS_PRESS_RELEASE_MD.to_string(),
+            "the press-release look",
+        ),
+    ]
+    .into_iter()
+    .chain(in_chapter_looks(CITATIONS_MD))
+    {
+        let rendered = md_to_pdf_with_anchors(&md, &citations_assets()).unwrap();
         assert_eq!(
             rendered.anchors.len(),
             1,
@@ -4510,7 +4546,6 @@ fn the_sectioned_figures_fixture_matches_its_golden_file() {
 /// fail here rather than print a wrong number.
 #[test]
 fn the_sectioned_figures_fixture_compiles_to_a_pdf() {
-    let [book, book_in_two] = in_book(SECTIONED_FIGURES_MD);
     for (md, what) in [
         (SECTIONED_FIGURES_MD.to_string(), "the article look"),
         (
@@ -4520,9 +4555,10 @@ fn the_sectioned_figures_fixture_compiles_to_a_pdf() {
             ),
             "the press-release look",
         ),
-        book,
-        book_in_two,
-    ] {
+    ]
+    .into_iter()
+    .chain(in_chapter_looks(SECTIONED_FIGURES_MD))
+    {
         let pdf = md_to_pdf(&md, &[asset("dot.png", DOT_PNG)])
             .unwrap_or_else(|e| panic!("{what} did not compile: {e}"));
         assert!(pdf.starts_with(b"%PDF"), "{what} did not produce a PDF");
@@ -4564,12 +4600,10 @@ fn the_sectioned_figures_golden_carries_each_form() {
 /// level, so all three are counted on both sides.
 #[test]
 fn sectioned_numbering_withdraws_no_heading_anchor() {
-    let [book, book_in_two] = in_book(SECTIONED_FIGURES_MD);
-    for (md, what) in [
-        (SECTIONED_FIGURES_MD.to_string(), "the article look"),
-        book,
-        book_in_two,
-    ] {
+    for (md, what) in [(SECTIONED_FIGURES_MD.to_string(), "the article look")]
+        .into_iter()
+        .chain(in_chapter_looks(SECTIONED_FIGURES_MD))
+    {
         let rendered = md_to_pdf_with_anchors(&md, &[asset("dot.png", DOT_PNG)]).unwrap();
         assert_eq!(
             rendered.anchors.len(),
@@ -4624,16 +4658,16 @@ fn the_numbered_headings_fixture_matches_its_golden_file() {
 /// rather than printing a wrong number.
 #[test]
 fn the_numbered_headings_fixture_compiles_to_a_pdf() {
-    let [book, book_in_two] = in_book(NUMBERED_HEADINGS_MD);
     for (md, what) in [
         (NUMBERED_HEADINGS_MD.to_string(), "the article look"),
         (
             NUMBERED_HEADINGS_MD.replace("headings: 2", "headings: 2\ntemplate: press-release"),
             "the press-release look",
         ),
-        book,
-        book_in_two,
-    ] {
+    ]
+    .into_iter()
+    .chain(in_chapter_looks(NUMBERED_HEADINGS_MD))
+    {
         let pdf = md_to_pdf(&md, &[]).unwrap_or_else(|e| panic!("{what} did not compile: {e}"));
         assert!(pdf.starts_with(b"%PDF"), "{what} did not produce a PDF");
     }
@@ -4679,12 +4713,10 @@ fn the_numbered_headings_golden_carries_each_form() {
 /// rather than on the page.
 #[test]
 fn numbered_headings_withdraw_no_heading_anchor() {
-    let [book, book_in_two] = in_book(NUMBERED_HEADINGS_MD);
-    for (md, what) in [
-        (NUMBERED_HEADINGS_MD.to_string(), "the article look"),
-        book,
-        book_in_two,
-    ] {
+    for (md, what) in [(NUMBERED_HEADINGS_MD.to_string(), "the article look")]
+        .into_iter()
+        .chain(in_chapter_looks(NUMBERED_HEADINGS_MD))
+    {
         let rendered = md_to_pdf_with_anchors(&md, &[]).unwrap();
         assert_eq!(
             rendered.anchors.len(),
@@ -5430,7 +5462,13 @@ fn one_affiliation_carries_its_markers_or_leaves_them_out() {
         "the substitution matched nothing"
     );
 
-    for look in ["", "template: press-release\n", "template: book\n"] {
+    for look in [
+        "",
+        "template: press-release\n",
+        "template: book\n",
+        "template: novel\n",
+        "template: thesis\n",
+    ] {
         let unmarked = ONE_AFFILIATION_MD.replacen("---\n", &format!("---\n{look}"), 1);
         let marked = marked.replacen("---\n", &format!("---\n{look}"), 1);
 
@@ -5551,12 +5589,10 @@ fn the_abstract_fixture_compiles_to_a_pdf() {
 /// `Table 2.1`.
 #[test]
 fn an_abstract_withdraws_no_heading_anchor() {
-    let [book, book_in_two] = in_book(ABSTRACT_MD);
-    for (md, what) in [
-        (ABSTRACT_MD.to_string(), "the article look"),
-        book,
-        book_in_two,
-    ] {
+    for (md, what) in [(ABSTRACT_MD.to_string(), "the article look")]
+        .into_iter()
+        .chain(in_chapter_looks(ABSTRACT_MD))
+    {
         let rendered = md_to_pdf_with_anchors(&md, &[]).unwrap();
         assert_eq!(
             rendered.anchors.len(),
@@ -5899,12 +5935,10 @@ fn every_bundled_look_joins_the_terms_itself() {
 /// own `Table 1.1` is read by eye for.
 #[test]
 fn keywords_withdraw_no_heading_anchor() {
-    let [book, book_in_two] = in_book(KEYWORDS_MD);
-    for (md, what) in [
-        (KEYWORDS_MD.to_string(), "the article look"),
-        book,
-        book_in_two,
-    ] {
+    for (md, what) in [(KEYWORDS_MD.to_string(), "the article look")]
+        .into_iter()
+        .chain(in_chapter_looks(KEYWORDS_MD))
+    {
         let rendered = md_to_pdf_with_anchors(&md, &[]).unwrap();
         assert_eq!(
             rendered.anchors.len(),
@@ -6354,15 +6388,19 @@ fn each_nameless_group_refusal_names_its_line() {
 /// test that reads the bands off the compiled document is in `core/src/lib.rs`.
 const DIAGRAMS_MD: &str = include_str!("../../tests/fixtures/diagrams.md");
 
-/// The six configurations the sizing rule is gated in: each look, at one
+/// The ten configurations the sizing rule is gated in: each look, at one
 /// column and at two. Written into the frontmatter the fixture already opens.
-const DIAGRAM_LOOKS: [&str; 6] = [
+const DIAGRAM_LOOKS: [&str; 10] = [
     "columns: 2\n",
     "",
     "template: press-release\n",
     "template: press-release\ncolumns: 2\n",
     "template: book\n",
     "template: book\ncolumns: 2\n",
+    "template: novel\n",
+    "template: novel\ncolumns: 2\n",
+    "template: thesis\n",
+    "template: thesis\ncolumns: 2\n",
 ];
 
 /// Every `#diagram(…)` call in a Typst source, as the SVG's string literal —
@@ -6410,7 +6448,7 @@ fn root_view_box_width(svg: &str) -> &str {
         .expect("a viewBox has four numbers")
 }
 
-/// Gate 1, first half: the fixture compiles in all six configurations.
+/// Gate 1, first half: the fixture compiles in all ten configurations.
 #[test]
 fn the_diagrams_fixture_compiles_to_a_pdf_in_every_look_and_column_count() {
     for look in DIAGRAM_LOOKS {
@@ -6691,7 +6729,7 @@ const DIAGRAMS_STATE_MD: &str = include_str!("../../tests/fixtures/diagrams_stat
 /// in `core/src/lib.rs`.
 const DIAGRAMS_ER_MD: &str = include_str!("../../tests/fixtures/diagrams_er.md");
 
-/// Gate 1, first half: each family's fixture compiles in all six
+/// Gate 1, first half: each family's fixture compiles in all ten
 /// configurations — every look, each at one column and at two.
 #[test]
 fn each_familys_fixture_compiles_to_a_pdf_in_every_look_and_column_count() {

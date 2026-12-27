@@ -34,4 +34,5 @@ work.
 
 Change `template: article` to `template: press-release` in the master's
 frontmatter and convert again to read the same text in another bundled look, or
-to `template: book` for the third.
+to `template: book`, `template: novel` or `template: thesis` for one of the three made
+for a document in chapters.

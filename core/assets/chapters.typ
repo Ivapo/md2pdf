@@ -220,6 +220,13 @@
 #let abstract(body) = metadata((front: "abstract", words: body))
 #let keywords(terms) = metadata((front: "keywords", words: terms.join(", ")))
 
+// The abstract's name as `novel` and `thesis` set it: small, centred, a little down
+// the page. It is styled text and not a heading. `book` sets its own.
+#let small-name() = {
+  v(1.5cm)
+  block(width: 100%, below: 1.2em, align(center, text(size: 14pt, weight: "bold", "Abstract")))
+}
+
 // A diagram a `mermaid` fence drew, sized so its labels set at this look's
 // caption size. The emitter writes `#diagram(bytes("<svg …>"), 993.2, 16, alt:
 // "flowchart")` — the SVG inline, its width in px as its `viewBox` gives it,

@@ -79,6 +79,9 @@ $ ./target/release/md2pdf samples/book/book.md
 $ open samples/book/book.pdf
 ```
 
+Put `template: novel` or `template: thesis` in its frontmatter and convert it again, to see
+the same chapters in the two other looks made for them.
+
 `samples/abstract.md` is the two front-matter blocks on their own: a two-column paper that
 opens with an abstract and the keywords under it, both set across the full width of the page
 above both columns. The showcase carries them too, but in a single column, where there is
@@ -487,7 +490,7 @@ machine, inside `md2pdf`, with no browser and no network.
 diagram with no number.
 
 **How big a diagram is, the look decides.** Its labels set at the size of the look's
-captions (9 pt in `article`, 9.5 pt in `press-release` and `book`), and a diagram is never
+captions (9 pt in `article`, 9.5 pt in every other look), and a diagram is never
 enlarged. One too wide for its column at that size stays in the column while shrinking it keeps its
 labels at 8 pt or more; past that, a captioned diagram floats across the whole page, and
 one wider than the page shrinks to fit it. So a long left-to-right chain gets small: in
@@ -584,9 +587,10 @@ section number under `headings` and never appears in the document's outline.
 **The look decides what it looks like.** The `article` look gives it a centred **Abstract**
 label and sets it narrower than the page; `press-release` sets the same words as a
 standfirst under the masthead rule and prints no label at all, because a press release has
-a lede rather than an abstract. `samples/abstract.md` is the same document in both. `book`
-gives it a page after the title page, named the way a chapter is, and a long one runs on to
-the next.
+a lede rather than an abstract. `samples/abstract.md` is the same document in both.
+`book`, `novel` and `thesis` give it a page after the title page, and a long one runs on to
+the next. `book` names it the way it names a chapter; the other two set it narrower than the
+text, under a small centred **Abstract**.
 
 **It has to stand in the front matter, and there may be only one.** Every look lifts it out
 of the flow, so an abstract written lower down would appear at the top anyway and the page
@@ -636,8 +640,8 @@ and the split would break a term at it.
 **The look decides what the terms look like, down to the character between two of them.**
 `md2pdf` hands the look a list and never a sentence: the article look sets them under the
 abstract at the same measure with a bold-italic `Keywords:` run-in, and the press release
-sets them under its standfirst with the same label. `book` sets them on the abstract's page,
-with that label again. No look refuses them. And the block
+sets them under its standfirst with the same label. `book`, `novel` and `thesis` set them on
+the abstract's page, with that label again. No look refuses them. And the block
 takes none of a figure's machinery — no number of its own, and no counter it restarts — so a
 `figures: sectioned` document numbers its first table `1.1` with or without one.
 
@@ -823,7 +827,7 @@ title: A Minimal Example
 author: Iva Po^1; Someone Else^2      # ';' separates them, '^' points at an affiliation
 affiliation: Anthropic; MIT           # ';' separates them too
 date: 10 August 2026        # a free string, typeset as you wrote it
-template: article           # article, press-release or book
+template: article           # article, press-release, book, novel or thesis
 columns: 1                  # 1 or 2
 equations: numbered         # numbered or plain
 figures: sectioned          # sectioned or flat
@@ -839,9 +843,14 @@ bibliography: refs.yml      # a Hayagriva .yml/.yaml or BibLaTeX .bib file
 | --- | --- | :---: |
 | `article` | the default: a centred title block, the affiliations under the authors | 1 |
 | `press-release` | a dateline above a flush-left title, over a rule | 1 |
-| `book` | for a document in chapters: a title page, every `#` on a new page under a chapter opening, the chapter's title at the top of its other pages | 1 |
+| `book` | for a document in chapters: a title page, every `#` on a new page under a chapter opening, the chapter's title at the top of its other pages; flush left and bold | 1 |
+| `novel` | the same document drawn light and centred, each chapter opening well down its page under *Chapter 1* in small capitals | 1 |
+| `thesis` | the same document drawn formally: the title between two lines, chapters opening flush right over a line, the chapter's number and title at the top of its other pages | 1 |
 
-`book` numbers its pages, and says *Chapter 1* above a chapter's title when the document
+`book` suits a manual or course notes, `novel` a story or an essay that is read from end to
+end, and `thesis` a thesis or a report.
+
+All three number their pages, and say *Chapter 1* above a chapter's title when the document
 says `headings: 1` or deeper. The abstract and the keywords share a page after the title
 page, and the reference list opens a page of its own. A preface written as a `#` heading is
 numbered as a chapter, because the dialect has no way to say that one heading takes none.
@@ -902,7 +911,7 @@ cited order. You say *whether* the marks name their authors; the look says *how*
 author-date style answers, and every bundled look answers with Harvard cite-them-right.
 
 Without `title`, `author`, `affiliation` and `date` together, the PDF gets no title block,
-and a book no title page.
+and `book`, `novel` and `thesis` set no title page.
 Without the frontmatter altogether, it gets every default.
 
 A key outside the eleven, a `columns` value other than `1` or `2`, or a `template`,
@@ -913,7 +922,7 @@ names the key and its line:
 $ md2pdf paper.md
 error: frontmatter error at line 3: unknown key 'subtitle'
 $ md2pdf release.md
-error: frontmatter error at line 3: key 'template' takes article or press-release or book, not 'ieee'
+error: frontmatter error at line 3: key 'template' takes article or press-release or book or novel or thesis, not 'ieee'
 ```
 
 The block is a small YAML subset, not full YAML: one `key: value` pair per line, blank
@@ -923,12 +932,12 @@ and lists are errors.
 ## Styling
 
 A look owns all styling: the page setup, the text font, the code font, the heading style,
-the rule a thematic break draws, the title block, and the column count. Three ship —
-`core/assets/template.typ` is `article`, `core/assets/press-release.typ` is
-`press-release` and `core/assets/book.typ` is `book`. Beside them stands
-`core/assets/chapters.typ`, which is not a look: it holds what every look for a document in
-chapters shares, and `book.typ` draws only what is its own. Change one of those files to
-change how its look reads. The parser and the emitter do not need to know.
+the rule a thematic break draws, the title block, and the column count. Five ship —
+`core/assets/template.typ` is `article`, and `press-release.typ`, `book.typ`, `novel.typ` and
+`thesis.typ`, in the same folder, are the looks of those names. Beside them stands
+`core/assets/chapters.typ`, which is not a look: it holds what the three looks for a document
+in chapters share, and each of those three files draws only what is its own. Change one of
+those files to change how its look reads. The parser and the emitter do not need to know.
 
 A new look is a new `.typ` file plus one name in `core/src/frontmatter.rs`. It has one
 contract to meet: export `template`, `divider`, `abstract`, `keywords`, `diagram` and
@@ -939,8 +948,9 @@ contract to meet: export `template`, `divider`, `abstract`, `keywords`, `diagram
 
 **A look for a document in chapters has less to write.** It imports all but `template` from
 `chapters.typ`, and draws a title page, a chapter opening, a running line and what stands
-over the abstract. It hands those four over in one dictionary, and `chapters.typ` takes the
-nine arguments and does the rest.
+over the abstract, for which `chapters.typ` has a small centred name ready, `small-name`. It
+hands those four over in one dictionary, and `chapters.typ` takes the nine arguments and does
+the rest.
 
 `author` arrives as an
 array of `(name, markers)` dictionaries and `affiliation` as an array of strings: what
