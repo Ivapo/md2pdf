@@ -2,6 +2,72 @@
 
 Append-only. One heading per round, newest first.
 
+### Round 3 — Phase 20 only — 2026-12-27 — the same generalist, resumed with the author's changelog — **READY (converged)**
+
+Verdict: `READY`, zero blocking. Phase 20's `reviewed` is set to 2026-12-27. A confirming
+round: round 2 was already `READY`, and two of its refinements had gone into gate (2).
+
+### Round 2 — Phase 20 only — 2026-12-27 — the same generalist, resumed with the author's changelog — **READY**
+
+Zero blocking. Round 1's blocker and its four smaller points are resolved in the file, and
+the new numbers were derived again from the values.
+
+Non-blocking, both accepted: gate (2) gains a third document with no title, because a look
+that kept the authors' distance there would have passed; the long table says *centred*
+where it gave no edges.
+
+**Measured by the author between rounds 1 and 2**, on a copy of `aed3d15` with the prototype's
+two looks and `small-name`:
+- Nineteen looks were made wrong on purpose, and the check of gate (2) fails every one. Among
+  them: `novel` as a copy of `book`, and `thesis` as a copy of `book` and of `novel`; an
+  opening at the top of the page or flush left; plain letters for small capitals; a grey
+  label; a rule missing or too thick; a date at the foot; the number missing on top or added
+  there; affiliations on one line; four wrong leadings. The check compared more documents
+  than the gate names, and the reviewer read from the nineteen changes that the gate's own
+  are enough.
+- Twelve of them were run against the other page tests as well. Five passed all of those: the
+  opening at the top, flush left, the date at the foot, the missing rule and the plain
+  letters. That is what gate (2) is for.
+- A running title of 93 characters wraps in `thesis`, and its second line begins at the left
+  margin. Recorded in the phase as a known cost.
+
+### Round 1 — Phase 20 only — 2026-12-27 — one fresh generalist with repo access — **NOT READY**
+
+Round 0: the phase produces the observable. `template: novel` and `template: thesis` typeset
+the user's markdown in two more designs. It is the right thing to build because the author
+saw the pages of both and chose them.
+
+**Before the round** the author compared the draft with the built Phase 19 and rewrote the
+phase. The draft had no table of values, repeated `book`'s design, had one gate case that no
+correct `thesis` could pass, one that compared only `book` with itself, one with no numbers
+and one that looked at a single column, named four lists where fifteen tests gain the looks,
+and had no sweep. **Gate (2), the drawing read off the frames, was added then**: the review
+made it, not the prototype.
+
+**Measured by the author before the round**, on the same copy:
+- With six rows and no other change, two page tests fail and both on `thesis`:
+  `the_head_and_the_foot_of_every_page` and
+  `a_chapter_heading_inside_a_container_breaks_no_page`, each reading `Chapter 1One` for
+  `One`. Corrected, the core and command-line suites pass with no golden edited.
+- Case (4), by a helper written from Phase 19's case (7), in two target directories: 88
+  files, 79 with no `template` key, 167 runs, 136 PDFs and 31 refusals on each side, every
+  PDF byte-identical, one differing line, the message of `unknown_template.md`. The old build
+  refused `novel` and `thesis` and the new one accepted both. The one stand-in image was
+  `fig#2.png`.
+- `samples/book/book.md` runs to 14, 12 and 14 pages as written, at two columns and under
+  `plain`, in both looks. Without the contents page, the pages as written match the pages the
+  author chose pixel for pixel at 72 dpi, above the page number.
+
+- **B1: three of the four title leadings were checked by nothing.** The gate left them to the
+  eye, and in the sample only one title wraps, a chapter's in `thesis`. Accepted: gate (2)
+  gains a document with long titles and its positions.
+
+Non-blocking, all accepted: gate (2) asserts a rule's thickness and all colours; the text
+says that the first part of a title page with no title loses its distance too, which was
+then measured; three page tests change and not two; the starting commit is named.
+
+The phase is one plan-mode pass. Nothing was rejected.
+
 ### Implementation note — Phase 19 — 2026-12-27 — the gate held, and two facts the phase does not say
 
 **The gate.** Cases (1) to (6) are `core/src/page_tests.rs` and the tests the phase names in

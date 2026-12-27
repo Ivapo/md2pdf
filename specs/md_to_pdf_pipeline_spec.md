@@ -104,7 +104,7 @@ phases:
     cut: null
     by: null
   - name: "Phase 20 — novel and thesis"
-    reviewed: null
+    reviewed: 2026-12-27
     shipped: null
     cut: null
     by: null
@@ -3445,7 +3445,9 @@ justified. In two columns the opening is a float over both, with 1em of clearanc
   `running(label, title)`, and `front: (width: …, name: …)`, the abstract's width and a
   function of no arguments that draws what is set over it. `label` is *Chapter 1*, or
   `none` where there is no number, and the reference list opens with `none`. These names
-  are fixed here, because Phase 20 adds two looks and changes nothing in this file. A look's
+  are fixed here, because Phase 20 adds two looks and changes nothing in this file. *(Note,
+  2026-12-27: Phase 20 adds one definition to it, `small-name`, the small centred* Abstract
+  *that both its looks draw. The names above stay.)* A look's
   `template` is `#let template(..args) = chaptered((…), ..args)`, and it exports the other
   five names by importing them from `chapters.typ`. So a later fix is made once.
 
@@ -3674,45 +3676,201 @@ document as Phase 19's in two more designs.*
 small centred *Abstract* name that both draw, so that it is written once. *(Changed
 2026-12-27, by the author: the draft had nothing in `chapters.typ` change.)*
 
-| | `book` | `novel` | `thesis` |
-| --- | --- | --- | --- |
-| Title page | flush left and heavy under a thick rule, affiliation and date at the foot | centred and light, a third down, over a short rule, date at the foot | centred between two rules, everything together |
-| Chapter opening | flush left at the top of the page, over a rule | centred, well down the page, *Chapter 1* in small capitals | flush right, *Chapter 1* in italics, over a rule |
-| Line at the top | the title at the left, over a hairline | the title centred in italics, no rule | *Chapter 1* at the left, the title in italics at the right, over a hairline |
-| Abstract | flush left, full width, named as a chapter is | 85% of the width, under a small centred name | as `novel` |
+**What the two looks do** is Phase 19's table, *What the look does*, unchanged: only the
+drawing differs. What `book` draws is in Phase 19 and is not repeated here.
 
-- **Scope.** `core/assets/novel.typ` and `core/assets/thesis.typ`, each a title page, a
-  chapter opening, a running line, its abstract's `front`, and one line of `template`.
-  `core/assets/chapters.typ` gains the small centred *Abstract* name, which both looks hand
-  over in `front`. `Template` gains `Novel` and `Thesis`. `LOOKS`, `DIAGRAM_LOOKS`
-  and `BUNDLED_TEMPLATES` gain their rows: `9.5, 3.5` at one and two columns, the same as
-  `book`, since page and caption size are the shared file's. `core/src/page_tests.rs`'s list
-  of chapter looks grows from two rows to six, so Phase 19's cases run over all three.
+**The values.** They are the ones on the pages the author chose, so a builder copies them
+and does not pick others. What is not listed is the shared file's. A distance runs from the
+baseline or the line above to the top of the capitals below. Type is black, upright and
+regular where nothing else is said.
+
+| | `novel` | `thesis` |
+| --- | --- | --- |
+| Title page | Centred and light. The first 27% of the text's height is empty. The title in 30pt, leading 0.45em; 1.4cm; a line 3cm long, 0.6pt, `luma(40%)`; 1.2cm; the authors in 15pt; 0.7cm; the affiliations in 11pt italic, one to a line. The date in 12pt at the foot of the text. | Centred, everything together, the free height split 1 above to 1.6 below. A 0.8pt line across the page; 0.9cm; the title in 27pt bold, leading 0.45em; 0.9cm; a second such line; 1.3cm; the authors in 14pt; 0.6cm; the affiliations in 11pt italic, one to a line; 1.1cm; the date in 12pt. |
+| Chapter opening | Centred, 2.6cm under the top of the text. *Chapter 1* in 13pt small capitals, tracking 0.08em; 0.75cm; the title in 25pt, leading 0.45em; 1.1cm **and the space after an opening**. | Flush right, 1.6cm under the top of the text. *Chapter 1* in 17pt italic; 0.6cm; the title in 27pt bold, leading 0.4em; **0.66cm under a chapter's title, 0.6cm under *References***; a 0.5pt line across the page; 1cm **and the space after an opening**. |
+| Line at the top | The title alone, centred, 10pt italic. No number and no rule. | In 10pt, *Chapter 1* at the left and the title in italics at the right; under them, at 0.45em of the text's 11pt, a 0.4pt line across the page. Where there is no number the title stands alone at the right. |
+| Abstract and keywords | 85% of the text's width, centred on the page, the words set as the shared file sets them. The name is `small-name`. | as `novel` |
+
+On a title page the lines around or under the title are there only with a title. Each of the
+authors, the affiliations and `thesis`'s date brings the distance above it, so an absent
+part takes its own away, and without a title the first part there loses its distance too and
+begins where the empty space ends. The affiliation markers follow the article's rule.
+
+**Known cost: a long title in the line at the top of `thesis`.** Beside *Chapter 1* there is
+room for about 85 characters. A longer title goes on to a second line, which begins at the
+left margin. The pages the author chose have no such title, and it is left as it is drawn.
+
+**`small-name`** is the one definition `core/assets/chapters.typ` gains, a function of no
+arguments that a look hands over as `front`'s `name`: 1.5cm, which adds to the 0.6em under
+keywords written first; *Abstract* in 14pt bold, centred; 1.2em of the text's 11pt, which
+is 13.2pt. It is styled text and not a heading. Both looks import it beside the other names.
+
+**Two distances come from the shared file, and a builder should expect them on the page.**
+An opening is drawn inside its heading, where `show heading: set block(above: 1.7em, below:
+0.9em)` holds, and between two blocks the larger distance counts.
+
+- *Over the line of `thesis`*: the look writes 0.6cm, and 1.7em of 11pt, 18.7pt or 0.66cm,
+  wins. *References* is drawn outside a heading, so its 0.6cm stands. It is `book`'s 0.5cm
+  over again.
+- *The space after an opening* is added to what the look writes last: 9.9pt under a chapter
+  and 12.65pt under *References* at one column, and at two columns the float's clearance,
+  11pt, under both. So the text begins 1.45cm under a `novel` title and not 1.1cm.
+
+- **Scope: the looks.** `core/assets/novel.typ` and `core/assets/thesis.typ`, each a title
+  page, a chapter opening, a running line, its abstract's `front`, and one line of
+  `template`. `small-name` in `core/assets/chapters.typ`. `core/src/frontmatter.rs:Template`
+  gains `Novel` and `Thesis`: the names `novel` and `thesis`, the files `novel.typ` and
+  `thesis.typ`, one column. `core/src/lib.rs:template_source` gains both files. The error for
+  an unknown name lists them with no further edit.
+
+- **Scope: the tests.**
+
+  - `LOOKS`, `DIAGRAM_LOOKS` and `BUNDLED_TEMPLATES` gain their rows: `9.5, 3.5` at one and
+    two columns, the same as `book`, since page and caption size are the shared file's.
+    `BUNDLED_TEMPLATES` reads each new look together with `chapters.typ`, as it does `book`.
+  - **All fifteen tests Phase 19 named gain both looks.** Eight of them take `book` from
+    `core/tests/golden_test.rs:in_book`: the five that count anchors, and the citation, the
+    sectioned-figures and the numbered-headings fixtures. The helper is renamed and gives
+    the three chapter looks at one and two columns, and the eight loop over what it gives.
+    They are worth it here: an opening, a running line or a name drawn as a `heading` would
+    be the look file's own fault, and it costs the document its anchors. The task list and
+    the one-affiliation tests gain two rows each. The five that name the looks gain two
+    names each, `every_look_name_parses` and `the_look_gives_the_column_count_the_document_left_out`
+    among them, and one of the five is in `cli/tests/cli_test.rs`.
+  - `core/src/page_tests.rs:CHAPTER_LOOKS` grows from two rows to six. Three tests there
+    change with it, as gate (1) says: `the_head_and_the_foot_of_every_page`,
+    `a_chapter_heading_inside_a_container_breaks_no_page` and
+    `the_front_matter_takes_one_page`. One is new, gate (2).
 
   **Untouched:** `book.typ`, `emit.rs`, the two old looks, every golden, and everything in
   `chapters.typ` but that one definition.
 
-- **Predictions.** Phase 19's four, for all three looks. The page a chapter opens on is
-  the same in all three, but the pages a document fills need not be. In the
-     prototype `samples/book/` runs to 14 pages in each.
+- **Predictions**, each measured on 2026-12-27 in the prototype, set on `aed3d15`,
+  the commit this phase starts from.
 
-- **Exit gate:** four cases.
+  1. Phase 19's four hold for all three looks, prediction 3's page numbers among them.
+  2. `samples/book/` runs to 14 pages in both looks at one column, as in `book`, and to 12
+     at two. A document need not fill the same pages in all three: under `headings: plain`
+     it is 13 in `book` and 14 in the other two.
+  3. The before-and-after comparison gives 136 PDFs and 31 refusals, and one of the 167
+     lines differs.
 
-  (1) Phase 19's cases (1) to (6) pass over the three looks, each at one and two columns.
+- **Exit gate:** five cases.
 
-  (2) The two diagram tests pass over ten configurations. The ER diagram floats in the
+  (1) **Phase 19's cases (1) to (6) pass over the six rows**, with three tests corrected.
+
+  *The line at the top.* The tests compare it whole, the runs on one baseline joined with no
+  space. Under `headings: 1` it reads `One` in `book` and `novel`, and `Chapter 1One` in
+  `thesis`; the second chapter's reads `Two`, or `Chapter 2Two`. Under *References* it is
+  `References` in all three. Phase 19's case (2) and its case (5) both ask it, each in a test
+  of its own. In case (5) it also shows that the number is the enclosing chapter's 1 and not
+  the inner heading's 2.
+
+  *The front matter's page.* `the_front_matter_takes_one_page` compares its first two rows
+  alone, so with six it would still pass on a `thesis` whose abstract is set in a column.
+  Each look's page is compared with its own at two columns, `novel`'s with `thesis`'s, which
+  must be equal, and `novel`'s with `book`'s, which must not wherever there is front matter.
+
+  (2) **The drawing**, read off the frames. Without this case a `novel.typ` that is a copy
+  of `book.typ` passes nearly everything a machine reads. Three documents, each at one column
+  and at two, all with `headings: 1`, an abstract that says `Summary.`, one chapter that
+  opens with a paragraph `Body.` and runs on to a second page, and one cited source:
+
+  - *short*: `title: T`, `author: A`, `affiliation: B`, `date: D`, and the chapter `# One`;
+  - *long*: `title: A Rather Long Title about Measuring Rain in the Valley`,
+    `author: A^1; E^2`, `affiliation: B; C`, `date: D`, and the chapter `# A Rather Long
+    Chapter Title about Measuring Rain in the Valley over Many Wet Years`;
+  - *untitled*: the short one without its `title`, for its title page alone.
+
+  Each of these is on its page to 0.1pt. For type that is the baseline, in pt from the top of
+  the page, and then the left and right edge; for a rule its height and its two ends. *Full*
+  is 99.21 to 496.06 and *centred* the same distance from both. **The type's size, weight,
+  slope and colour and a rule's thickness and colour are asserted too**, as the values give
+  them.
+
+  | Page | What, in the short one | `novel` | `thesis` |
+  | --- | --- | --- | --- |
+  | 1 | rule over the title | none | 278.36, full |
+  | 1 | `T` | 292.69, centred | 321.29, centred |
+  | 1 | rule under the title | 332.37, centred, 85.04 long | 346.80, full |
+  | 1 | `A` | 376.26, centred | 392.86, centred |
+  | 1 | `B` | 403.20, centred | 416.96, centred |
+  | 1 | `D` | 742.68, centred | 456.04, centred |
+  | 2 | `Abstract` | 150.76, centred | 150.76, centred |
+  | 2 | `Summary.` | 171.20, from 128.98 | 171.20, from 128.98 |
+  | 3 | `Chapter 1` | 181.47, 264.19 to 331.09 | 155.53, 430.29 to 496.06 |
+  | 3 | `One` | 219.18, centred | 189.95, to 496.06 |
+  | 3 | rule under the title | none | 208.65, full |
+  | 3 | `Body.` | 267.50; 268.60 at two columns | 254.14; 255.24 at two columns |
+  | 4 | the line at the top | `One` 69.45, centred | `Chapter 1` 64.50, from 99.21; `One` 64.50, to 496.06 |
+  | 4 | rule at the top | none | 69.45, full |
+  | last | `References` | 189.36, centred | 161.98, to 496.06 |
+  | last | rule under it | none | 178.99, full |
+
+  | Page | What, in the long one | `novel` | `thesis` |
+  | --- | --- | --- | --- |
+  | 1 | rule over the title | none | 261.30, full |
+  | 1 | the title's two lines | 292.69 and 325.93, centred | 304.23 and 333.79, centred |
+  | 1 | rule under the title | 365.61, centred | 359.30, full |
+  | 1 | the authors | 409.50, centred | 405.36, centred |
+  | 1 | the two affiliations | 436.44 and 451.23, centred | 429.47 and 444.26, centred |
+  | 1 | `D` | 742.68, centred | 483.34, centred |
+  | 3 | the title's three lines | 219.18, 246.88 and 274.58, centred | 189.95, 218.17 and 246.38, to 496.06 |
+  | 3 | rule under the title | none | 265.08, full |
+  | 3 | `Body.` | 322.90; 324.00 at two columns | 310.57; 311.67 at two columns |
+
+  | Page | What, in the untitled one | `novel` | `thesis` |
+  | --- | --- | --- | --- |
+  | 1 | any rule | none | none |
+  | 1 | `A` | 282.82, centred | 328.07, centred |
+  | 1 | `B` | 309.76, centred | 352.17, centred |
+  | 1 | `D` | 742.68, centred | 391.25, centred |
+
+  *None* means that no rule is drawn there. The two edges of `Chapter 1` in `novel` are what
+  tells small capitals and their tracking from plain letters, and the long document is what
+  tells the leading of a title. The untitled one tells a distance that goes when the title
+  does from one that stays.
+
+  (3) The two diagram tests pass over ten configurations. The ER diagram floats in the
   three chapter looks at two columns, and nowhere else.
 
-  (3) Phase 19's case (7), against Phase 19's commit, and `book` as well: `samples/book/`
-  compiles to the same bytes before and after. `git diff` of `chapters.typ` shows that one
-  added definition and no other change in the file.
+  (4) **The old looks do not move.** Phase 19's case (7), the build at `aed3d15`
+  against the build after this phase, over the text as it stands there: 88 files, the 79 with no `template` key run a second time under `press-release`, 167 runs.
+  All agree but `tests/fixtures/unknown_template.md`, whose message now lists `novel` and
+  `thesis`. `samples/book/book.md` is one of the 88 and is the proof for `book`. The old
+  build must refuse `template: novel` and `template: thesis`, and the new one must accept
+  both. `git diff` names none of the files listed as untouched, and in `chapters.typ` it
+  shows one added definition and its comment, and no line removed.
 
-  (4) By eye, once: `samples/book/book.md` under `novel` and under `thesis`.
+  (5) **By eye, once**: `samples/book/book.md` under `novel` and under `thesis`, each as
+  written, with `columns: 2` and with `headings: plain`, six PDFs. Every page is looked at
+  for Phase 19's three things: the title page, an opening and the line at the top are as the
+  values say; nothing overlaps, is cut or stands outside the margins; and at two columns the
+  title page is one column and an opening spans both.
 
-- **Close-out.** `README.md`: the `template` table gains two rows, and one sentence says
-  which look suits what. `rules/pipeline.md`: both files join `sources`, and "The
-  templates" says five. **Letur:** as Phase 19. **Commit plan: two commits, one push**:
-  `feat(mpdf-001)` with the README, then `spec(mpdf-001)`.
+- **Close-out.**
+
+  `README.md`: the `template` table gains two rows, and one sentence says which look suits
+  what. The paragraph under it about *Chapter 1*, the abstract and the reference list is
+  true of all three looks and says so.
+
+  `rules/pipeline.md`: both files join `sources`; "The templates" says five and describes
+  what each of the two draws, and `small-name` with the shared file. `max_lines` moves to
+  the measured count: the file is at its cap today.
+
+  **Every sentence that counts or lists the looks** is found by one sweep and read:
+  `grep -rn -i "book\|third\|three \(ship\|such\|looks\)\|six configurations" README.md rules/pipeline.md samples core/src core/tests cli/src cli/tests`.
+  One that is no longer true is corrected, and one about `book` alone stays. Among them are,
+  in the README, *"the third look"* in the tour of the samples, the caption sizes by look,
+  what `book` does with the abstract and with the keywords, the frontmatter example, the
+  sample error and *"Three ship"*; in the rules, the ER diagram that floats *"in `book`"*,
+  the `template` key and the sentences on what `book` does with a caption, a reference list
+  and an affiliation; under `samples/`, `article.md`, `press-release.md`, `abstract.md` and
+  `showcase/`, its `README.md` included; and in the tests *"six configurations"*. Case (4)
+  reads the old text, so these edits do not disturb it.
+
+  **Letur:** as Phase 19. **Commit plan: two commits, one push**: `feat(mpdf-001)` with the
+  README and the samples, then `spec(mpdf-001)`.
 
 
 ### Phase 21 — how paragraphs are set apart
