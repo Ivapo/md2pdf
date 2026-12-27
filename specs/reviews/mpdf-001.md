@@ -30,6 +30,9 @@ overlaps or is cut, and at two columns the title page is one column and an openi
 What passes the right margin is a full stop, a comma, a colon or a hyphen that Typst hangs
 there, by 2.04pt at most.
 
+**Accepted by the author.** They looked at the six PDFs of case (5) on 2026-12-27 and
+accepted them.
+
 **Predictions.** All three hold. The suite goes from 343 passed to 344, since case (2) is one
 new test.
 
