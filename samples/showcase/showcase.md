@@ -61,12 +61,12 @@ them, and a name may point at more than one — the third author writes `^1, 2`
 and reads with both numbers as one superscript. With exactly one affiliation
 the markers are optional; with no `affiliation` key at all they are dropped.
 
-`template` picks the look and takes `article` or `press-release`. This file
-names the first; change that one word and convert again to read all of this in
-the other look, where a caption's number is separated by a dash rather than a
-full stop and the title block sets flush left over a rule. `columns` takes `1`
-or `2`; leave it out and you get the count your look brings, which is 1 for
-either look. This file says 1 anyway, so the one wide column you are reading
+`template` picks the look and takes `article`, `press-release` or `book`. This
+file names the first; change that one word to the second and convert again to
+read all of this in another look, where a caption's number is separated by a
+dash rather than a full stop and the title block sets flush left over a rule.
+`columns` takes `1` or `2`; leave it out and you get the count your look brings, which is 1 for
+every look. This file says 1 anyway, so the one wide column you are reading
 is written down rather than assumed.
 
 `equations: numbered` puts a number on every display formula, which is what

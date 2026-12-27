@@ -70,6 +70,15 @@ $ ./target/release/md2pdf samples/press-release.md
 $ open samples/press-release.pdf
 ```
 
+`samples/book/` is something long in chapters, under the third look: a master and three
+chapter files, with a title page, two figures, tables, a listing, numbered equations and a
+reference list. Every `#` in it opens a page of its own:
+
+```console
+$ ./target/release/md2pdf samples/book/book.md
+$ open samples/book/book.pdf
+```
+
 `samples/abstract.md` is the two front-matter blocks on their own: a two-column paper that
 opens with an abstract and the keywords under it, both set across the full width of the page
 above both columns. The showcase carries them too, but in a single column, where there is
@@ -478,8 +487,8 @@ machine, inside `md2pdf`, with no browser and no network.
 diagram with no number.
 
 **How big a diagram is, the look decides.** Its labels set at the size of the look's
-captions (9 pt in `article`, 9.5 pt in `press-release`), and a diagram is never enlarged.
-One too wide for its column at that size stays in the column while shrinking it keeps its
+captions (9 pt in `article`, 9.5 pt in `press-release` and `book`), and a diagram is never
+enlarged. One too wide for its column at that size stays in the column while shrinking it keeps its
 labels at 8 pt or more; past that, a captioned diagram floats across the whole page, and
 one wider than the page shrinks to fit it. So a long left-to-right chain gets small: in
 `article`, a chain of four-word labels sets at about 9 pt page-wide at four nodes and 5 pt
@@ -575,9 +584,11 @@ section number under `headings` and never appears in the document's outline.
 **The look decides what it looks like.** The `article` look gives it a centred **Abstract**
 label and sets it narrower than the page; `press-release` sets the same words as a
 standfirst under the masthead rule and prints no label at all, because a press release has
-a lede rather than an abstract. `samples/abstract.md` is the same document in both.
+a lede rather than an abstract. `samples/abstract.md` is the same document in both. `book`
+gives it a page after the title page, named the way a chapter is, and a long one runs on to
+the next.
 
-**It has to stand in the front matter, and there may be only one.** Both looks lift it out
+**It has to stand in the front matter, and there may be only one.** Every look lifts it out
 of the flow, so an abstract written lower down would appear at the top anyway and the page
 would disagree with the file you wrote. The keywords block below is the other thing the
 front matter may hold, and the order between the two is yours; what is refused is body
@@ -625,7 +636,8 @@ and the split would break a term at it.
 **The look decides what the terms look like, down to the character between two of them.**
 `md2pdf` hands the look a list and never a sentence: the article look sets them under the
 abstract at the same measure with a bold-italic `Keywords:` run-in, and the press release
-sets them under its standfirst with the same label. Neither look refuses them. And the block
+sets them under its standfirst with the same label. `book` sets them on the abstract's page,
+with that label again. No look refuses them. And the block
 takes none of a figure's machinery — no number of its own, and no counter it restarts — so a
 `figures: sectioned` document numbers its first table `1.1` with or without one.
 
@@ -811,7 +823,7 @@ title: A Minimal Example
 author: Iva Po^1; Someone Else^2      # ';' separates them, '^' points at an affiliation
 affiliation: Anthropic; MIT           # ';' separates them too
 date: 10 August 2026        # a free string, typeset as you wrote it
-template: article           # article or press-release
+template: article           # article, press-release or book
 columns: 1                  # 1 or 2
 equations: numbered         # numbered or plain
 figures: sectioned          # sectioned or flat
@@ -827,8 +839,14 @@ bibliography: refs.yml      # a Hayagriva .yml/.yaml or BibLaTeX .bib file
 | --- | --- | :---: |
 | `article` | the default: a centred title block, the affiliations under the authors | 1 |
 | `press-release` | a dateline above a flush-left title, over a rule | 1 |
+| `book` | for a document in chapters: a title page, every `#` on a new page under a chapter opening, the chapter's title at the top of its other pages | 1 |
 
-Both looks set a single column unless the document says `columns: 2`, and a `columns`
+`book` numbers its pages, and says *Chapter 1* above a chapter's title when the document
+says `headings: 1` or deeper. The abstract and the keywords share a page after the title
+page, and the reference list opens a page of its own. A preface written as a `#` heading is
+numbered as a chapter, because the dialect has no way to say that one heading takes none.
+
+Every look sets a single column unless the document says `columns: 2`, and a `columns`
 key of your own always wins.
 
 `author` takes several names, separated by `;` — never a comma, because `Po, Iva` is an
@@ -855,7 +873,7 @@ makes the same PDF on every machine and on any day.
 `equations: numbered` numbers the document's display formulas, `(1)`, `(2)`, down the
 page, and is what lets a sentence point at one by name. `plain` is the default, so a file
 that says nothing gets no numbers and reads exactly as it did before. You say *whether*;
-the look says *how* — the format, and where on the line it sits. Both bundled looks write
+the look says *how* — the format, and where on the line it sits. Every bundled look writes
 `(1)`.
 
 `figures: sectioned` gives a figure, a table and a listing the number of the section it
@@ -881,9 +899,10 @@ two numbering keys compose: under `figures: sectioned` and `headings: 2` a docum
 *(Knuth, 1986)* in a parenthesis — and sets the reference list alphabetically. `numeric`
 is the default, so a file that says nothing gets the `[1]` it always did, with the list in
 cited order. You say *whether* the marks name their authors; the look says *how* — which
-author-date style answers, and both bundled looks answer with Harvard cite-them-right.
+author-date style answers, and every bundled look answers with Harvard cite-them-right.
 
-Without `title`, `author`, `affiliation` and `date` together, the PDF gets no title block.
+Without `title`, `author`, `affiliation` and `date` together, the PDF gets no title block,
+and a book no title page.
 Without the frontmatter altogether, it gets every default.
 
 A key outside the eleven, a `columns` value other than `1` or `2`, or a `template`,
@@ -894,7 +913,7 @@ names the key and its line:
 $ md2pdf paper.md
 error: frontmatter error at line 3: unknown key 'subtitle'
 $ md2pdf release.md
-error: frontmatter error at line 3: key 'template' takes article or press-release, not 'ieee'
+error: frontmatter error at line 3: key 'template' takes article or press-release or book, not 'ieee'
 ```
 
 The block is a small YAML subset, not full YAML: one `key: value` pair per line, blank
@@ -904,17 +923,25 @@ and lists are errors.
 ## Styling
 
 A look owns all styling: the page setup, the text font, the code font, the heading style,
-the rule a thematic break draws, the title block, and the column count. Two ship —
-`core/assets/template.typ` is `article` and `core/assets/press-release.typ` is
-`press-release`. Change one of those files to change how its look reads. The parser and
-the emitter do not need to know.
+the rule a thematic break draws, the title block, and the column count. Three ship —
+`core/assets/template.typ` is `article`, `core/assets/press-release.typ` is
+`press-release` and `core/assets/book.typ` is `book`. Beside them stands
+`core/assets/chapters.typ`, which is not a look: it holds what every look for a document in
+chapters shares, and `book.typ` draws only what is its own. Change one of those files to
+change how its look reads. The parser and the emitter do not need to know.
 
-A third look is a third `.typ` file plus one name in `core/src/frontmatter.rs`. It has one
-contract to meet: export `template`, `divider`, `abstract`, `keywords` and `diagram`, and
-let `template` take `title`, `author`, `affiliation`, `columns`, `date`, `equations`,
-`figures`, `headings` and `citations` before its trailing document argument. `md2pdf` names
-all nine on every call, and imports `abstract`, `keywords` and `diagram` separately, each for
-a document that has one.
+A new look is a new `.typ` file plus one name in `core/src/frontmatter.rs`. It has one
+contract to meet: export `template`, `divider`, `abstract`, `keywords`, `diagram` and
+`checklist`, and let `template` take `title`, `author`, `affiliation`, `columns`, `date`,
+`equations`, `figures`, `headings` and `citations` before its trailing document argument.
+`md2pdf` names all nine on every call, and imports `abstract`, `keywords`, `diagram` and
+`checklist` separately, each for a document that has one.
+
+**A look for a document in chapters has less to write.** It imports all but `template` from
+`chapters.typ`, and draws a title page, a chapter opening, a running line and what stands
+over the abstract. It hands those four over in one dictionary, and `chapters.typ` takes the
+nine arguments and does the rest.
+
 `author` arrives as an
 array of `(name, markers)` dictionaries and `affiliation` as an array of strings: what
 crosses is the relation between the two lists, and every question of how it looks — that a
@@ -925,8 +952,8 @@ rules, taking no argument at all. A table's header row, a code block's font, a f
 caption, the space between a group's members and how far off the margin a block of code
 sits all reach a look that way — which is why neither a caption nor a group widened the
 call at all. Neither front-matter block does either: they are the third and fourth exported
-names beside `divider`, not arguments. `diagram` is the fifth, and the one place a caption
-crosses into a look: whether a diagram floats across the page depends on its width against
+names beside `divider`, not arguments, and `checklist` is the sixth. `diagram` is the
+fifth, and the one place a caption crosses into a look: whether a diagram floats across the page depends on its width against
 the page, so the look builds that figure itself, around the caption and the name it is
 handed. An argument is added only where the *author* has something to ask for, which is
 what `equations`, `figures`, `headings` and `citations` are: the four questions a look cannot

@@ -23,12 +23,12 @@ because it is placed outside the column grid rather than inside the first
 column. An affiliation key sets directly beneath the authors there, and a date
 key beneath the block.
 
-The template key picks the look, and takes article or press-release. This file
-names none, so it gets the article look you are reading. The press-release
-sample beside it names the other one.
+The template key picks the look, and takes article, press-release or book. This
+file names none, so it gets the article look you are reading. The press-release
+sample beside it names the second one, and the book sample the third.
 
 The columns key takes 1 or 2. Leave it out and you get the count your look
-brings, which is 1 for either look; this file asks for 2. Delete the whole
+brings, which is 1 for every look; this file asks for 2. Delete the whole
 frontmatter block and the PDF still compiles: it simply arrives with no title
 block, in one column.
 
@@ -274,9 +274,10 @@ write what you mean, and it reaches the page.
 
 One file owns every visual decision: the page size, the margins, the body
 font, the code font, the heading style, the rule a thematic break draws, the
-title block, and the column count. Two such files ship —
-core/assets/template.typ is the article look and core/assets/press-release.typ
-is the other — and the fonts ship inside the binary beside them.
+title block, and the column count. Three such files ship —
+core/assets/template.typ is the article look, core/assets/press-release.typ the
+second and core/assets/book.typ the third, which keeps most of its rules in
+core/assets/chapters.typ — and the fonts ship inside the binary beside them.
 
 Nothing is fetched over the network at any point, and no font is read from
 your operating system. The same markdown therefore compiles to the same PDF

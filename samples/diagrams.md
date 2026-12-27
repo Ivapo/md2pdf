@@ -124,7 +124,7 @@ classDiagram
 : What the caller supplies, and what names it. {#fig:assets}
 
 `classDiagram-v2` is the same diagram under a second keyword, and so is the
-figure below. It draws an interface and the two looks that meet it.
+figure below. It draws an interface and two of the looks that meet it.
 
 ```mermaid
 classDiagram-v2
@@ -140,7 +140,7 @@ classDiagram-v2
     Look <|.. PressRelease
 ```
 
-: The call contract, and the two looks that meet it. {#fig:looks}
+: The call contract, and two of the looks that meet it. {#fig:looks}
 
 # State diagrams
 

@@ -20,7 +20,7 @@ a centred `Abstract` label and sets it narrower than the page; the press
 release look sets the same words as a standfirst under the masthead rule and
 prints no label at all, because a press release has a lede rather than an
 abstract. Convert this file with `template: press-release` in the frontmatter
-to see both.
+to see both. The book look gives it a page of its own.
 
 :::
 
@@ -44,7 +44,7 @@ caption line, which the block has nowhere to put.
 
 # Where it has to stand
 
-In the front matter, and once. Both looks lift the block out of the flow, so an
+In the front matter, and once. Every look lifts the block out of the flow, so an
 abstract written further down would appear at the top anyway, and source order
 and page order would disagree about a document you can read. Keeping it above
 the body makes the two the same.

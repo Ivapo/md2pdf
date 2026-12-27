@@ -31,6 +31,7 @@ through the same emitter:
 | --- | :---: |
 | article | 1 |
 | press-release | 1 |
+| book | 1 |
 
 > A block quote, set the way this look sets one.
 

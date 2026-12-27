@@ -15,7 +15,7 @@ counts it.
 
 ![The same three steps, uncaptioned](pipeline.svg)
 
-A code block takes a caption the same way. Both bundled looks stand a block of
+A code block takes a caption the same way. Every bundled look stands a block of
 code 2em off the edge this sentence begins on, captioned and uncaptioned alike,
 so the same code reads the same wherever it stands:
 

@@ -33,4 +33,5 @@ are invented, so that a sample bibliography makes no claim about any actual
 work.
 
 Change `template: article` to `template: press-release` in the master's
-frontmatter and convert again to read the same text in the other bundled look.
+frontmatter and convert again to read the same text in another bundled look, or
+to `template: book` for the third.
