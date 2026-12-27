@@ -9,7 +9,7 @@ note: >
   for a multi-member figure also carries the front matter a paper opens with: the
   abstract, and the keywords it is indexed by.
 status: accepted
-last_updated: 2026-09-21
+last_updated: 2026-12-27
 
 phases:
   - name: "Phase 1 — a captioned figure"
@@ -186,6 +186,12 @@ stopped at the first step that lands.
   later and is a reason to leave them out now rather than a reason to include
   them: neither is a *reference*, and §5's scope discipline refuses the
   pre-abstraction.
+
+  **CORRECTED 2026-12-27, on drafting `mpdf-001` Phase 22: a table of contents is now
+  planned, and not here.** The bullet above is kept as it was written, and it stays this
+  spec's boundary: a contents page is not a reference. It is a page three of the looks set,
+  so `mpdf-001`, which owns the looks, takes it. A list of figures is still planned nowhere.
+
 - **No caption on a construct the dialect does not carry.** Block quotes, lists
   and headings get none. Headings are already numbered by Typst if a look asks,
   and both bundled looks currently decline.

@@ -5,7 +5,7 @@ note: >
   The core .md → .pdf pipeline: pulldown-cmark parses, a hand-written emitter maps
   events to Typst markup, and embedded Typst compiles the PDF, behind a CLI.
 status: accepted
-last_updated: 2026-09-25
+last_updated: 2026-12-27
 
 phases:
   - name: "Phase 1 — end-to-end pipeline behind a CLI"
@@ -96,6 +96,26 @@ phases:
   - name: "Phase 18 — the page's rows, re-mirrored"
     reviewed: 2026-09-25
     shipped: 2026-09-25
+    cut: null
+    by: null
+  - name: "Phase 19 — the book look, and the file the chapter looks share"
+    reviewed: null
+    shipped: null
+    cut: null
+    by: null
+  - name: "Phase 20 — novel and thesis"
+    reviewed: null
+    shipped: null
+    cut: null
+    by: null
+  - name: "Phase 21 — how paragraphs are set apart"
+    reviewed: null
+    shipped: null
+    cut: null
+    by: null
+  - name: "Phase 22 — the contents page"
+    reviewed: null
+    shipped: null
     cut: null
     by: null
 
@@ -818,6 +838,22 @@ described.
   every clause of its gate reads the committed file, whatever that file says — and the
   question becomes real the first time a dependency is added or removed. Named here so
   that phase meets it as a recorded question rather than a discovery.
+- **OQ-16** — how does an author ask for a contents page? *(design call, raised by Phase 22,
+  open for the author)* Three answers were weighed.
+  - **Always there in a chapter look.** No key, nothing to learn. But a novel often has
+    none, short course notes need none, and an author who wants it gone has no way to say
+    so. The depth would be fixed too.
+  - **A key on every document, as an argument.** It fits the rule so far, that the author
+    decides whether and the look decides how. It moves every golden file and asks two
+    looks about a page they do not have.
+  - **A key that crosses only when asked.** *Recommended:* `contents: 2`, the deepest level
+    it lists, or `none`, the default. The same rule, no golden moves, and it reads like
+    `headings: 2`. An article that writes it gets an error, and could be given the page
+    later without a new key.
+
+  What is open is the default as much as the key: `none` keeps a document that says
+  nothing free of a page it did not ask for, and a look that brought `2` by default would
+  still let `none` remove it.
 
 ## 4. Implementation phases
 
@@ -3283,6 +3319,455 @@ the page does show.
   `test(mpdf-001)`: the two fixture changes and `examples_test.rs`. Second,
   `spec(mpdf-001)`: this phase's `shipped` date, the README, any rules sentence, and the
   indices regenerated.
+
+
+### Phase 19 — the book look, and the file the chapter looks share
+
+*Produces the observable: yes — `template: book` typesets a document as a book: a title
+page, every `#` on a new page under a chapter opening, the chapter's title at the top of
+its other pages.*
+
+**Drafted 2026-12-27**, at the author's request, for anything long in chapters: a book, a
+thesis, a manual, course notes. Three designs were prototyped over one text, a master with
+three chapters, and shown as PDFs. **The author chose all three, as three looks**: the
+*manual* design is `book`, the *classic* is `novel`, the *thesis* is `thesis`. No key is
+added for that, because `template` already picks a look. This phase builds `book` and
+everything the three share. Phase 20 adds the other two, Phase 21 the `paragraphs` key,
+Phase 22 the contents page. **All four go out in one release.**
+
+- **Step 0 — a decision, not only code?** Yes. A look is a public name, and what opens a
+  chapter, what counts as a page and where the front matter goes are decisions.
+- **Step 1 — does it remove or contradict shipped work?** No. The two shipped looks do not
+  move, and the gate proves it.
+- **Step 2 — the subject.** The looks and their contract, which §2 and Phase 9 own. So a
+  phase.
+
+**Decided by the author**
+
+- *"Chapter 1"* stands above a chapter's title when the document says `headings: 1` or
+  deeper. Under `plain` there is no number, as in every look.
+- **Known cost, recorded and not solved: a preface written as a `#` heading is numbered as
+  a chapter.** The dialect has no way to say that a heading takes no number.
+- The abstract and keywords page of `book` is flush left at the full text width. `novel`
+  and `thesis` set it narrower, under a small centred name.
+- Not wanted: an index, example boxes, left and right pages that differ, a cover image.
+
+**What the look does**
+
+| Part | Rule |
+| --- | --- |
+| Title page | From `title`, `author`, `affiliation` and `date`. With none of the four there is none. |
+| Abstract, keywords | One page together, after the title page, in the author's order. |
+| Text before the first `#` | Pages of its own, with nothing at the top. |
+| `#` | A new page and a chapter opening. In two columns the opening spans both. |
+| Top of a page | The chapter's title, except on the page the chapter opens. |
+| Foot of a page | The page number, on every page but the title page. The title page is page 1, so a printed number is the PDF reader's. |
+| Reference list | A new page, with *References* at the top of its later pages. |
+| Page | A4, 3.5cm margins, 11pt, captions at 9.5pt, the bundled fonts, one column unless `columns: 2`. |
+
+- **Scope: the shared file, and how it reaches the compiler.**
+
+  **`core/assets/chapters.typ` holds everything the three looks share**: the page setup,
+  the chapter rule, the line at the top, the front matter, the reference list, and every
+  rule about figures, code, headings, equations and citations. It is not a look. A look on
+  it is a file that draws four things and hands them over in one dictionary:
+  `front-page(title, authors, affiliations, date)`, `opening(label, title)`,
+  `running(label, title)`, and `front`, the abstract's width and what is set over it. Its
+  `template` is `#let template(..args) = chaptered((…), ..args)`, and it exports the other
+  five names by importing them from `chapters.typ`. So a later fix is made once.
+
+  **It reaches the compiler as `math.typ` does.** `core/src/lib.rs:TypstWorld` gains a
+  `chapters` source beside `prelude`, bound for every document from `include_str!`, and
+  `core/src/lib.rs:TypstWorld::lookup` answers its id. It is not a variant of
+  `core/src/frontmatter.rs:Template`, so no `template` key can select it. The emitter never
+  names it: only the look files import it. It lies inside the `core` crate, so
+  `cargo package` carries it with no manifest change.
+
+  **`Template` gains `Book`**: the name `book`, the file `book.typ`, one column. The error
+  for an unknown name lists it with no further edit.
+
+  **No Typst `heading` comes from the look.** The title, *Chapter 1*, the line at the top,
+  *Abstract* and *References* are styled text. `core/src/lib.rs:anchors_from` answers an
+  empty list when the counts differ, with no error, and a caller that follows the caret
+  through it stops. What the line at the top reads is a `metadata` mark each opening
+  leaves, not a heading.
+
+  **The chapter rule** is `show heading.where(level: 1)`: a weak page break, the three
+  counter resets `figures: sectioned` needs, then the opening. The resets sit
+  inside it and not in a rule of their own, so that no reordering of two rules can drop
+  them. The look draws every heading's number itself, because Typst leaves a gap
+  after a number even where the numbering answers nothing, and a heading below the
+  numbered depth would stand off the margin.
+
+  **A `#` inside a quote, a list or a footnote breaks no page.** Typst forbids a page
+  break inside a container, and the rule above alone makes such a document fail with
+  *"pagebreaks are not allowed inside of containers"*, where the article compiles it. So
+  a second rule, scoped to `quote`, `list`, `enum`, `terms` and `footnote.entry`, sets it
+  where it was written, at the size of a `##`. It is still a level-1 heading: it takes a
+  number, restarts the sectioned counters and keeps its anchor, as it does under the
+  article. **Known cost: the chapter after it is numbered one higher.** It gets no line at
+  the top. In a footnote it still costs the document all its anchors, which is what every
+  look does today and this phase does not change.
+
+  **The front matter is taken out of the document, not floated.** The article lifts its
+  abstract with a float. In the prototype a float cost text: a float cannot run on to a
+  second page, and in two columns a long abstract ran off the paper. So `abstract` and
+  `keywords` return a `metadata` value, and `chaptered` picks both out of the document's
+  children and sets them on one page of one column. A long abstract runs on.
+
+  **A title set a second time drops its footnotes and citations**, by a function that
+  walks the title. Otherwise a note would print twice, and a source cited in a title
+  would take its number early.
+
+  **The diagram rule and the task list** are carried in `chapters.typ` with this look's own
+  literals, 9.5pt and 3.5cm.
+
+- **Scope: the tables and the tests.**
+
+  - `core/src/lib.rs`'s `LOOKS` gains `book` at one and at two columns, `9.5, 3.5`.
+    `diagrams_are_sized_by_the_looks_rule_in_all_four_configurations` is renamed, since
+    there are six. Its expected floats hold for `book` as they stand: #2, #3, #4 and #6 at
+    two columns.
+    **`the_narrow_families_take_the_column_and_er_the_tolerance` does not hold as it
+    stands.** It asserts that nothing floats anywhere. `book`'s column at two is 190.5pt
+    against `press-release`'s 204.1pt, the ER diagram's labels would fall under 8pt in it,
+    and it floats. The literal outcome gains that case and its doc comment says so.
+  - `core/tests/golden_test.rs`: `BUNDLED_TEMPLATES` gains `book.typ` **read together with
+    `chapters.typ`**, by `concat!`, because the needles look for rules that live in the
+    shared file. `DIAGRAM_LOOKS` gains the two `book` rows. The tests that name two looks
+    by hand, over the citations, the abstract, the keywords, the task list and the
+    numbered headings, gain `book` where they count anchors.
+    **The needle test is weaker for a look on `chapters.typ`**: it finds
+    `#let checklist(` in the shared file whether or not `book.typ` passes it on. A new
+    test therefore compiles one document that uses all six exports, under every look.
+  - `core/src/page_tests.rs`, new: a `#[cfg(test)]` module that compiles a document and
+    reads the lines of each page off the frames, with their positions. It sits in `src`
+    because the public API returns only bytes. The gate below is written against it.
+  - `samples/book/`, new: a master, three chapters, two SVG figures and a `.bib` file, in
+    neutral prose with invented sources. It carries a figure, a table, a listing, a
+    numbered equation, a footnote, citations and an abstract.
+
+  **Untouched:** `template.typ`, `press-release.typ`, every golden, and every line of code
+  in `core/src/emit.rs`, where only comments change.
+
+- **Predictions**, each measured in the prototype on 2026-12-27.
+
+  1. No golden file moves: the emitter is not touched. In the
+     prototype the whole suite passed with none edited.
+  2. The article and the press release come out byte for byte the same. Measured
+     over 132 documents, the markdown under `tests/fixtures/` and `samples/` as written and
+     as a press release: 119 PDFs identical, and 13 refusals of which one changed, the one
+     that lists the look names.
+  3. Under `book` with a title page, `# One`, `## Sub`, `# Two`, `# Three` give anchors on
+     pages 2, 2, 3 and 4, and 1, 1, 2 and 3 without one: the page *after* the break,
+     because Typst moves a heading's start past the break its own rule makes.
+  4. One file and a master with sections give the same PDF, byte for byte.
+
+- **Exit gate:** eight cases. The first six run over `book` at one and at two columns.
+
+  (1) **Anchors.** Prediction 3 holds under `headings: plain` and `2`.
+  `a_bibliography_withdraws_no_heading_anchor` and its siblings for the abstract, the
+  keywords, sectioned figures and numbered headings pass with `book` among their looks.
+
+  (2) **Head and foot.** In a document with a title page, text before the first `#`, two
+  chapters and a reference list, each longer than two pages: every page but the first
+  ends with its own page number; the first line of a page a chapter opens is not that
+  chapter's running line; every other page of a chapter has its title in the line at
+  its top; the pages before the first chapter carry nothing in the top margin; and the later pages of the
+  reference list say *References*, not the last chapter's title. The chapter's title
+  carries a footnote, and the running line does not.
+
+  (3) **Front matter.** The abstract and keywords, in either order, either alone, or
+  neither, with and without a title page: they share one page, and what follows starts the
+  next. An abstract longer than a page loses nothing: its last words are on its last
+  page, above the page number, and the chapter opens on the next.
+
+  (4) **Sectioned figures.** Under `plain` and `1`, two chapters with captioned tables,
+  listings and diagrams read 1.1, 1.2 and 2.1, once each, for all three kinds.
+
+  (5) **A `#` where no page can break.** In a quote, a list, a numbered list and a list in
+  a quote: the document compiles, all three anchors are there on pages 1, 1 and 2, and
+  the next chapter is *Chapter 3*. In a footnote and in a task item it compiles.
+
+  (6) **One document, two ways.** A book in one file and the same book as a master with
+  two sections give identical bytes.
+
+  (7) **The old looks do not move.** No golden is edited, `git diff` names neither
+  `template.typ` nor `press-release.typ`, and every markdown file under `tests/fixtures/`
+  and `samples/` compiles to the same bytes before and after, as written and with
+  `template: press-release` added. The comparison builds the two trees in **separate
+  target directories**, and first proves which is which: the old binary must refuse
+  `template: book`. In the prototype a shared directory linked both to one library, and
+  the comparison passed by comparing it with itself.
+
+  (8) **By eye, once**: `samples/book/book.md`, and the same with `columns: 2` and with
+  `headings: plain`.
+
+- **Close-out.**
+
+  `README.md`, "Styling". Three look files ship, and `chapters.typ` beside them. **The
+  contract for a new look is corrected and split in two.** It leaves out `checklist`,
+  which every look has had to export since Phase 15. It becomes: *a look exports
+  `template`, `divider`, `abstract`, `keywords`, `diagram` and `checklist`, and its
+  `template` takes the nine arguments; a look for a document in chapters imports all but
+  `template` from `chapters.typ`, and draws a title page, a chapter opening and a running
+  line.* The `template` table gains a `book` row, the frontmatter example and the sample
+  error list the third name, and sentences that say "both looks" are found with
+  `grep -n -i "both\|two looks\|either look"` and corrected.
+
+  `rules/pipeline.md`: `core/assets/book.typ` and `core/assets/chapters.typ` join
+  `sources`; "The templates" says three, describes the shared file and the dictionary, and
+  loses its "both looks"; the world section counts one more source. `max_lines` moves to
+  the measured count: the file is at its cap today.
+
+  Comments and samples that say "both looks" or list the two names are corrected in the
+  same pass, `samples/article.md` and `samples/diagrams.md` among them. A sample's bytes
+  then change, so case (7) runs before that commit, or over the old text. The comments
+  inside the two old look files wait for Phase 21, which edits those files anyway.
+
+  **Letur: none in this repository, and a debt named there.** It gains the look by taking
+  the version. Its own list of look names is its to extend.
+
+  **Commit plan: three commits, one push.** `feat(mpdf-001)`: `chapters.typ`, `book.typ`,
+  `frontmatter.rs`, `lib.rs`, the tests. `docs(mpdf-001)`: the sample, the README.
+  `spec(mpdf-001)`: the `shipped` date, the rules, the indices.
+
+
+### Phase 20 — novel and thesis
+
+*Produces the observable: yes — `template: novel` and `template: thesis` typeset the same
+document as Phase 19's in two more designs.*
+
+**Drafted 2026-12-27.** The author's other two choices. §6.1 answers as it did for Phase
+19. It is a phase of its own because it proves the shared file: two looks are added and
+**nothing in `chapters.typ` changes**.
+
+| | `book` | `novel` | `thesis` |
+| --- | --- | --- | --- |
+| Title page | flush left and heavy under a thick rule, affiliation and date at the foot | centred and light, a third down, over a short rule, date at the foot | centred between two rules, everything together |
+| Chapter opening | flush left at the top of the page, over a rule | centred, well down the page, *Chapter 1* in small capitals | flush right, *Chapter 1* in italics, over a rule |
+| Line at the top | the title at the left, over a hairline | the title centred in italics, no rule | *Chapter 1* at the left, the title in italics at the right, over a hairline |
+| Abstract | flush left, full width, named as a chapter is | 85% of the width, under a small centred name | as `novel` |
+
+- **Scope.** `core/assets/novel.typ` and `core/assets/thesis.typ`, each four drawings and
+  one line of `template`. `Template` gains `Novel` and `Thesis`. `LOOKS`, `DIAGRAM_LOOKS`
+  and `BUNDLED_TEMPLATES` gain their rows: `9.5, 3.5` at one and two columns, the same as
+  `book`, since page and caption size are the shared file's. `core/src/page_tests.rs`'s list
+  of chapter looks grows from two rows to six, so Phase 19's cases run over all three.
+
+  **Untouched:** `chapters.typ`, `book.typ`, `emit.rs`, the two old looks, every golden.
+
+- **Predictions.** Phase 19's four, for all three looks. The page a chapter opens on is
+  the same in all three, but the pages a document fills need not be. In the
+     prototype `samples/book/` runs to 14 pages in each.
+
+- **Exit gate:** four cases.
+
+  (1) Phase 19's cases (1) to (6) pass over the three looks, each at one and two columns.
+
+  (2) The two diagram tests pass over ten configurations. The ER diagram floats in the
+  three chapter looks at two columns, and nowhere else.
+
+  (3) Phase 19's case (7), against Phase 19's commit, and `book` as well: `samples/book/`
+  compiles to the same bytes before and after. `git diff` does not name `chapters.typ`.
+
+  (4) By eye, once: `samples/book/book.md` under `novel` and under `thesis`.
+
+- **Close-out.** `README.md`: the `template` table gains two rows, and one sentence says
+  which look suits what. `rules/pipeline.md`: both files join `sources`, and "The
+  templates" says five. **Letur:** as Phase 19. **Commit plan: two commits, one push**:
+  `feat(mpdf-001)` with the README, then `spec(mpdf-001)`.
+
+
+### Phase 21 — how paragraphs are set apart
+
+*Produces the observable: yes — `paragraphs: indented` sets the first line of a paragraph
+in and closes the gap above it, in every look.*
+
+**Drafted 2026-12-27**, at the author's request, for all five looks.
+
+- **Step 0.** Yes: a new key and its default. **Step 1.** It contradicts nothing. The
+  default is what every look does today. **Step 2.** The frontmatter schema, which this
+  spec owns. So a phase.
+
+**Decided.** `paragraphs` takes `spaced`, the default in every look, or `indented`. The
+author offered the names for replacement and they are kept: each says what the reader
+sees, and neither names a Typst parameter. Under `indented`, the first paragraph after a
+heading is not set in, as in printed books.
+
+- **Scope: the key.** `core/src/frontmatter.rs` gains `Paragraphs`, on `Equations`' shape,
+  and `core/src/emit.rs:header` a tenth argument, `paragraphs: "spaced"`.
+
+  **It is an argument and not a line of its own**, so it moves every golden file, by
+  exactly that text at the end of the `#show` line. The alternative, naming it only when
+  the author asked, moves none. It is refused because every argument is named on every
+  call for a reason `header` records: a look that lacks one fails on every document, not
+  on the first one that asks.
+
+- **Scope: the looks.** Two rules in each of `template.typ`, `press-release.typ` and
+  `chapters.typ`, both conditional on `indented`, so that under `spaced` nothing is set at
+  all:
+
+  - `show par: set par(first-line-indent: 1.5em, spacing: …)`, the spacing being the look's
+    own leading, so the lines of a page run on evenly.
+  - `show raw.where(block: true): set par(spacing: …)`, at the gap the look's text has
+    today: 12pt, 12.1pt and 12.65pt.
+
+  **The first is a `show` rule and not a `set`, and that is the whole of the design.**
+  Typst also takes the gap around a list, a quote, a block of code, a table and an
+  equation, between the items of a loose list, and between two references, from the
+  paragraph setting around them. A plain `set par(spacing: …)` closes all of those, which
+  is not what the author asked for. The prototype tried it first, with the gaps given back
+  one by one, and still moved the reference list and the code. A `show par: set` reaches
+  the paragraph alone.
+
+  **The second is there because code sets smaller.** A block's gap is measured in its own
+  type size, so between code and a paragraph the larger of two gaps counts, and until now
+  that was the paragraph's. With the paragraph's closed, 1.2pt would be missing under the
+  article. The value is the *outer* paragraph setting and not `set block`, because a
+  block's own spacing would beat a heading's where code follows one directly.
+
+  In `chapters.typ` the keywords line becomes a block, so that it is not one more paragraph
+  after the abstract.
+
+  **What is set in**: a paragraph that follows a paragraph. What follows a heading, a list,
+  a quote, code, a table, an equation or a rule begins at the margin. That is Typst's own
+  rule, taken as it is. It holds inside a quote, an abstract and a list item too.
+
+- **Predictions**, measured in the prototype.
+
+  1. **Every golden file moves, by one argument on one line.** In
+     the prototype all 36 moved, and two tests that quote the end of the `#show` line moved
+     with them: `absent_frontmatter_gets_every_default` and
+     `author_date_fixture_matches_its_golden_file`.
+  2. A document that does not write the key compiles to the same bytes in every look.
+     Measured: the 119 PDFs above are identical, and so is `samples/book/` in the three
+     chapter looks at one and two columns.
+  3. Under `indented`, only the space between two paragraphs and the indent change.
+
+- **Exit gate:** six cases. (2) to (4) run over five looks at one and two columns.
+
+  (1) **The goldens.** Every golden changes on its `#show` line alone, and removing
+  `, paragraphs: "spaced"` from that line gives the old file back.
+
+  (2) **Set in and closed up.** A document with a paragraph after a heading, a list, a
+  quote, code, an equation, a loose list, a numbered list, a rule, a `##` and a table, and
+  runs of two and three: a paragraph after a paragraph starts 1.5em in and stands one line
+  under it, measured against the pitch of a wrapped line; every other starts at the
+  margin; under `spaced` all start at the margin.
+
+  (3) **Everything else keeps its gap.** In the same document, the distance on either side
+  of each of those blocks, and between two loose items, is the same under both values, to
+  0.01pt.
+
+  (4) **What a look sets for itself does not move.** The title, the abstract, the keywords
+  and a reference list of two entries have the same lines at the same places under both.
+
+  (5) **The old documents do not move.** Phase 19's case (7), against Phase 20's commit,
+  over `tests/fixtures/` and `samples/`, `samples/book/` in all three looks among them.
+  Here it is the only proof: both old look files change.
+
+  (6) A value outside the two is an error that names the key, its line and both values.
+  `every_bundled_template_meets_the_call_contract` gains `paragraphs` and
+  `first-line-indent`.
+
+- **Close-out.** `README.md`: the key joins the frontmatter example and gets a paragraph
+  beside `equations`; "eleven keys" and "nine" become twelve and ten; the contract's list
+  of arguments gains it. `rules/pipeline.md`: the schema, the call's ten arguments, and the
+  blocks that keep their gap. `samples/showcase/`, which says it carries every key, gains
+  the key at its default, in the file and in both sentences that count. The module comment
+  of `frontmatter.rs` counts too. **Letur:** a debt named there: its copies of the samples
+  and any list of keys it shows. **Commit plan: two commits, one push**:
+  `feat(mpdf-001)` with the goldens and the README, then `spec(mpdf-001)`.
+
+
+### Phase 22 — the contents page
+
+*Produces the observable: yes — a document in chapters gets a page that lists its
+chapters and sections with their page numbers, and the reference list with its own.*
+
+**Drafted 2026-12-27**, at the author's request, for `book`, `novel` and `thesis`.
+
+- **Step 0.** Yes: whether and how a document gets one. **Step 1.** `mpdf-005` §1.2 leaves
+  a table of contents out. That is that spec's own boundary, not shipped work, and its
+  reason stands: a contents page is not a reference. The sentence would now mislead a
+  reader about the project, so it gets a dated note that points here. **Step 2.** A page a
+  look sets, asked for in the frontmatter: this spec's subject twice over.
+
+- **How an author asks: recommended, and open as OQ-16.** The phase is written for the
+  recommendation, a key: `contents: 2`, the deepest level listed, `1` to `6`, or `none`,
+  the default. If the author answers otherwise, the key's scope and case (5) change and
+  the page does not.
+
+- **Is it one phase with Phase 21? No.** That was asked because a key moves every golden
+  file, and moving them twice is waste. This key moves none. It crosses as a **function
+  call the emitter writes only when asked**, `#contents(depth: 2)` on a line under the
+  `#show`, and `contents` joins the import list as `diagram` does. The argument in Phase 21
+  does not apply to it: `contents` exists in three looks and not in five, so naming it on
+  every call would ask the other two about something they do not have. The two phases touch
+  different files and prove different things, so they stay apart.
+
+- **Scope: the key.** `core/src/frontmatter.rs` gains `Contents`, with `headings`' names and
+  `none` in place of `plain`. **Under `article` and `press-release`, any depth is an
+  error**, at the key's own line: *"key 'contents' needs template book or novel or thesis,
+  not 'article'"*. An accepted key that reaches no page would be a silent omission, which §2
+  refuses. The check waits until the block is read, as `columns` does, because `template`
+  may stand below. `contents: none` is accepted everywhere.
+
+- **Scope: the page**, in `chapters.typ` alone, so the three looks get it at once.
+
+  - It stands after the title page, the abstract and the keywords, and before everything
+    else, on pages of one column. It opens as a chapter does, and says *Contents* at the
+    top of its later pages.
+  - **Typst's `outline` with `title: none`**, because its own title is a real heading and
+    would withdraw every anchor. The name is styled text.
+  - A chapter's line is bold, with its number but without the word *Chapter*. A section's
+    line is indented under it, with dots to the page number. Every line links.
+  - **The reference list is listed last, as a chapter without a number**, though it is not
+    a heading. `outline` cannot list it, so the page writes that line itself, from the
+    mark the list's opening leaves, with that mark's page.
+  - Titles are stripped of footnotes and citations, as in the line at the top.
+  - The abstract and text before the first `#` are not listed. A `#` inside a quote or a
+    list is, since it is a heading.
+
+- **Predictions**, measured in the prototype.
+
+  1. No golden moves, and every document without the key compiles to the same bytes in all
+     five looks. Measured as in Phase 21, with the same result.
+  2. A contents page adds no anchor and moves each one by the pages it takes.
+  3. The reference list's line stands as far under the last chapter's as one chapter's
+     does under another's.
+
+- **Exit gate:** six cases. (1) to (3) run over three looks at one and two columns, with
+  `headings` at `plain`, `1` and `2`, and at `2` under `paragraphs: indented` as well.
+
+  (1) **What it lists.** At depth 2, two chapters, one section and the reference list, in
+  that order, each line ending with the page its anchor names, and *References* with the
+  last page. At depth 1 no section. With no bibliography, no such line. At `none`, no page.
+
+  (2) **Where it stands.** After the abstract's page and before the text ahead of the first
+  `#`, whose page has nothing at the top.
+
+  (3) **Anchors.** As many as the document has headings, with and without the page.
+
+  (4) **A long one.** Fifty chapters, listed at depth 1: the contents
+  run to two pages, say *Contents* at the top of the second and not of the first, and
+  every number is right.
+
+  (5) **The key.** The error above for both old looks, with `template` above the key and
+  below it, at the key's line. `none` gives the source a document without the key gives. A
+  value outside the set lists the seven names.
+
+  (6) **The rest does not move.** Phase 19's case (7), against Phase 21's commit.
+
+- **Close-out.** `README.md`: the key in the example and a paragraph; twelve keys become
+  thirteen; the contract says a look for a document in chapters imports `contents` too, and
+  that a look without one is added to the refusal. `samples/book/book.md` gains
+  `contents: 2`. `samples/showcase/`, an article, cannot carry the key, so its claim to
+  carry *every* key becomes "every key an article takes". `rules/pipeline.md`: the schema,
+  the seventh exported name and which looks have it. `mpdf-005`'s note is drafted with this
+  phase and is in place already. **Letur:** as Phase 21. **Commit plan: two commits, one
+  push**: `feat(mpdf-001)` with the README and the sample, then `spec(mpdf-001)`.
 
 
 <!--
