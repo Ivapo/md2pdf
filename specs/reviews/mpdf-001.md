@@ -21,6 +21,9 @@ The one stand-in was `fig#2.png`, and because it is an SVG under a `.png` name b
 what passes the margin is punctuation that Typst hangs there. Above the page number, all 14
 pages as written match the pages the author chose, pixel for pixel at 144 dpi.
 
+**Accepted by the author.** They looked at the three PDFs of case (8) on 2026-12-27 and
+accepted them.
+
 **The 0.5cm under a title is 0.66cm in a chapter's opening.** The value in the table is the one
 in `core/assets/book.typ`, and it holds under *Abstract* and *References*. Under a
 chapter's title 18.7pt stand between the baseline and the rule, because the opening is drawn

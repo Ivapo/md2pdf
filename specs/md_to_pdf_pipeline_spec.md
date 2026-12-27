@@ -865,8 +865,24 @@ described.
   The heading comes out as *One¹* alone, and *two* falls out of it into a body paragraph
   of its own. There is no error. The source is `= One#footnote[Note.]<fn-1> two`: Typst
   ends a heading at a label, and the emitter writes one after a footnote's first
-  reference. So a note at the *end* of a heading is safe, and so is a second reference to
-  a note already cited, which writes no label. The heading keeps its anchor.
+  reference. So a note at the *end* of a heading is safe only while it is cited once, and
+  a second reference to a note already cited is safe too, since it writes no label. In
+  both, the heading keeps its anchor. *(Corrected 2026-12-27: this first called a note at
+  the end of a heading safe without the condition.)*
+
+  **One more case for the footnote phase** (2026-12-27): a note first cited at the end of
+  a heading, and cited again.
+
+  ```markdown
+  # One[^n]
+
+  Text[^n].
+
+  [^n]: Note.
+  ```
+
+  It fails to compile in every look, with *"referenced element should be a footnote"*: the
+  label written after the first reference lands on the heading.
 
   A second defect sits beside it: **a `#` inside a footnote's definition costs the
   document every anchor it has.** `text[^n]` with `[^n]: # Inside` compiles, sets
@@ -3406,9 +3422,15 @@ them and does not pick others. Where a value is not listed, it is the article's.
 | Drawn by `book` | |
 | --- | --- |
 | Title page | Flush left. The first fifth of the text's height is empty. Then a 3pt line across the page; the title in 36pt bold, leading 0.4em, 0.9cm under the line and 1cm above what follows; the authors in 15pt. At the foot, a 0.5pt line across the page, then the affiliations, one to a line, and the date, each in 11pt, upright where the article's affiliations are italic, and 0.5cm below what is above it. The line above the title is there only with a title, and the one at the foot only with an affiliation or a date. The affiliation markers follow the article's rule. |
-| Chapter opening | Flush left at the top of the page. *Chapter 1* in 13pt bold, `luma(35%)`; 0.45cm; the title in 26pt bold, leading 0.4em; 0.5cm; a 1pt line across the page; 0.7cm. |
+| Chapter opening | Flush left at the top of the page. *Chapter 1* in 13pt bold, `luma(35%)`; 0.45cm; the title in 26pt bold, leading 0.4em; 0.5cm *(0.66cm under a chapter's title; corrected below the table)*; a 1pt line across the page; 0.7cm. |
 | Line at the top | The title at the left in 9.5pt, and under it, at 0.45em of the text's 11pt, a 0.4pt line across the page. |
 | Abstract | Its name is the chapter opening with no label. With keywords above it, 1cm more than the 0.6em stands between them. |
+
+> **CORRECTED 2026-12-27, after the build.** The row *Chapter opening* puts 0.5cm between
+> the title and the line. Under a chapter's title the page has 0.66cm, and 0.5cm holds
+> under *Abstract* and *References*. The page is right. A chapter's opening is drawn inside
+> the heading, so the block spacing that `show heading` sets reaches the rule under the
+> title too.
 
 No title page, opening or heading is hyphenated, and no title page or opening is
 justified. In two columns the opening is a float over both, with 1em of clearance.
@@ -3647,8 +3669,10 @@ justified. In two columns the opening is a float over both, with 1em of clearanc
 document as Phase 19's in two more designs.*
 
 **Drafted 2026-12-27.** The author's other two choices. §6.1 answers as it did for Phase
-19. It is a phase of its own because it proves the shared file: two looks are added and
-**nothing in `chapters.typ` changes**.
+19. It is a phase of its own because it proves the shared file: two looks are added, and
+**`chapters.typ` gains one definition and changes in nothing else**. The definition is the
+small centred *Abstract* name that both draw, so that it is written once. *(Changed
+2026-12-27, by the author: the draft had nothing in `chapters.typ` change.)*
 
 | | `book` | `novel` | `thesis` |
 | --- | --- | --- | --- |
@@ -3657,13 +3681,16 @@ document as Phase 19's in two more designs.*
 | Line at the top | the title at the left, over a hairline | the title centred in italics, no rule | *Chapter 1* at the left, the title in italics at the right, over a hairline |
 | Abstract | flush left, full width, named as a chapter is | 85% of the width, under a small centred name | as `novel` |
 
-- **Scope.** `core/assets/novel.typ` and `core/assets/thesis.typ`, each four drawings and
-  one line of `template`. `Template` gains `Novel` and `Thesis`. `LOOKS`, `DIAGRAM_LOOKS`
+- **Scope.** `core/assets/novel.typ` and `core/assets/thesis.typ`, each a title page, a
+  chapter opening, a running line, its abstract's `front`, and one line of `template`.
+  `core/assets/chapters.typ` gains the small centred *Abstract* name, which both looks hand
+  over in `front`. `Template` gains `Novel` and `Thesis`. `LOOKS`, `DIAGRAM_LOOKS`
   and `BUNDLED_TEMPLATES` gain their rows: `9.5, 3.5` at one and two columns, the same as
   `book`, since page and caption size are the shared file's. `core/src/page_tests.rs`'s list
   of chapter looks grows from two rows to six, so Phase 19's cases run over all three.
 
-  **Untouched:** `chapters.typ`, `book.typ`, `emit.rs`, the two old looks, every golden.
+  **Untouched:** `book.typ`, `emit.rs`, the two old looks, every golden, and everything in
+  `chapters.typ` but that one definition.
 
 - **Predictions.** Phase 19's four, for all three looks. The page a chapter opens on is
   the same in all three, but the pages a document fills need not be. In the
@@ -3677,7 +3704,8 @@ document as Phase 19's in two more designs.*
   three chapter looks at two columns, and nowhere else.
 
   (3) Phase 19's case (7), against Phase 19's commit, and `book` as well: `samples/book/`
-  compiles to the same bytes before and after. `git diff` does not name `chapters.typ`.
+  compiles to the same bytes before and after. `git diff` of `chapters.typ` shows that one
+  added definition and no other change in the file.
 
   (4) By eye, once: `samples/book/book.md` under `novel` and under `thesis`.
 
