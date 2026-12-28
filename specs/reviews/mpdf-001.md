@@ -2,6 +2,57 @@
 
 Append-only. One heading per round, newest first.
 
+### Round 2 — Phase 22 only — 2026-12-28 — the same generalist, resumed with the author's changelog — **READY (converged)**
+
+Verdict: `READY`, zero blocking and nothing new. Phase 22's `reviewed` is set to 2026-12-28. A confirming
+round: round 1 was already `READY`, and its ten points had gone in. The reviewer measured again every number
+they brought into the gate, over the three looks at one and two columns, and the three wrong pages that had
+passed in round 1 now fail.
+
+### Round 1 — Phase 22 only — 2026-12-28 — one fresh generalist with repo access — **READY**
+
+Round 0: the phase produces the observable. A document in chapters that asks for it gets one page more in its
+PDF, which lists its parts and links to them. It is the right thing to build because the author asked for it, saw the
+page in all three looks and chose the key. Only whether it can be built as written was under review.
+
+**Before the round** the author compared the draft with the built Phases 19 to 21 and rewrote the phase. The draft
+did not say how the line at the top falls silent after the page, nor how the reference list's mark is told from the
+mark of a chapter called *References*; it had no values, nothing on a long title, on what a title may hold, on a
+document with no heading or on a `#` in a footnote; no case failed on a page without bold, indent, dots or links; nothing held
+what the emitter writes; there was no case by eye and no sweep, and the figures of the comparison were an older text's.
+
+**Two things the prototype does not have were added then**: a chapter's title that just filled its line stood 0.12pt from
+its page number, and the line of the reference list was a link on its words and its number alone. Neither changes the
+pages the author chose.
+
+**Measured by the author before the round and beside it**, on a copy of `a47aa04` with the phase's rules:
+- The contents page of `samples/book/book.md` in the three looks, in `book` at two columns and in `book` without
+  numbers: the page of the samples, pixel for pixel at 100 dpi, in all five.
+- Case (8), in two target directories: 88 files, 167 runs, 136 PDFs and 31 refusals on each side, and the six runs of
+  `samples/book/book.md`. All 173 agree. The old build refused the key with *unknown key 'contents'* and the new one
+  accepted it under `book`. The one stand-in image was `fig#2.png`.
+- The gate of cases (1) to (6) and the emitter's half of (7) as tests: seven new ones, and the thin line in the test
+  that had read words alone. The phase's rules pass them, and the other tests of `core/src` with them, 88 in all.
+  **Thirty-five looks made wrong on purpose fail them**, each in the case it is about: among them no
+  closing mark, one that says `none` and one inside the page; the list found by its title and by its missing label;
+  Typst's own number where it is empty; no bold, no indent, a fixed indent, no dots, dots closer or nearer, no
+  links, a link on the words alone; 1.15em over *References*; the name spaced as a chapter; the page before the abstract
+  or in the document's columns; a title with its note and its citation; and Typst's own title. A look that does not pass the name on
+  does not compile.
+- The golden, message and example tests on the same copy: 241 passed, with no golden edited.
+- Not in those tests: the check in the contract test, and case (9).
+
+Non-blocking, all ten accepted. **The first three are wrong pages that passed every case a machine reads:**
+- **N1**: no case had ten numbered chapters, so a hand-made gap after a number passed. Case (4) asks for 116.02.
+- **N2**: a contents page without its page number passed. The phase says that it has one, and case (4) reads it.
+- **N3**: a line at the top that is silent for a title of only a footnote passed, which would change a page of today.
+- N4: a cross-reference in a title keeps its own link. Recorded as a known cost.
+- N5: a hard break inside a heading ends the heading, in every look and before this phase. Named, not touched.
+- N6 and N7: sentences the sweep cannot find, and a count of the marks' fields.
+- N8 to N10: where two tests live, how code, italics and an image in a title are held, and depths 4 to 6.
+
+The phase is one plan-mode pass. Nothing was rejected.
+
 ### Implementation note — Phase 21 — 2026-12-28 — the gate held, and every prediction with it
 
 **The gate.** Case (1) is the suite and a script: 36 goldens, each changed on its `#show` line alone, and

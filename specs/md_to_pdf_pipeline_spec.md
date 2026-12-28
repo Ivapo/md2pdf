@@ -114,7 +114,7 @@ phases:
     cut: null
     by: null
   - name: "Phase 22 — the contents page"
-    reviewed: null
+    reviewed: 2026-12-28
     shipped: null
     cut: null
     by: null
@@ -4087,7 +4087,8 @@ heading is not set in, as in printed books.
 *Produces the observable: yes — a document in chapters gets a page that lists its
 chapters and sections with their page numbers, and the reference list with its own.*
 
-**Drafted 2026-12-27**, at the author's request, for `book`, `novel` and `thesis`.
+**Drafted 2026-12-27**, at the author's request, for `book`, `novel` and `thesis`. Rewritten
+2026-12-28 against the built Phases 19 to 21, before its review.
 
 - **Step 0.** Yes: whether and how a document gets one. **Step 1.** `mpdf-005` §1.2 leaves
   a table of contents out. That is that spec's own boundary, not shipped work, and its
@@ -4095,79 +4096,242 @@ chapters and sections with their page numbers, and the reference list with its o
   reader about the project, so it gets a dated note that points here. **Step 2.** A page a
   look sets, asked for in the frontmatter: this spec's subject twice over.
 
-- **How an author asks: decided by the author on 2026-12-27, in OQ-16's resolution.** A
-  key: `contents: 2`, the deepest level listed, `1` to `6`, or `none`, the default in every
-  look.
+**Decided by the author**
 
-- **Is it one phase with Phase 21? No.** That was asked because a key moves every golden
-  file, and moving them twice is waste. This key moves none. It crosses as a **function
-  call the emitter writes only when asked**, `#contents(depth: 2)` on a line under the
-  `#show`, and `contents` joins the import list as `diagram` does. The argument in Phase 21
-  does not apply to it: `contents` exists in three looks and not in five, so naming it on
-  every call would ask the other two about something they do not have. The two phases touch
-  different files and prove different things, so they stay apart.
+- **The key**, on 2026-12-27, in OQ-16's resolution: `contents: 2`, the deepest level listed,
+  `1` to `6`, or `none`, the default in every look. `article` and `press-release` refuse any
+  depth.
+- The reference list is on the page, though it is not a Typst heading and does not become one.
+- A `#` inside a quote or a list is a chapter here too, as it is for the numbers.
+- The page is the one in the samples of 2026-12-27: its values are below.
 
-- **Scope: the key.** `core/src/frontmatter.rs` gains `Contents`, with `headings`' names and
-  `none` in place of `plain`. **Under `article` and `press-release`, any depth is an
-  error**, at the key's own line: *"key 'contents' needs template book or novel or thesis,
-  not 'article'"*. An accepted key that reaches no page would be a silent omission, which §2
-  refuses. The check waits until the block is read, as `columns` does, because `template`
-  may stand below. `contents: none` is accepted everywhere.
+**Why a call of its own and not an argument (decision, recorded).** `header` names every
+argument on every call, and Phase 21's key followed that and moved every golden. This one
+crosses as **a function call the emitter writes only when asked**, and moves none. The
+argument in Phase 21 does not apply to it: `contents` exists in three looks and not in five,
+so naming it on every call would ask the other two about something they do not have. That is
+also why it is not one phase with Phase 21: the two prove different things.
 
-- **Scope: the page**, in `chapters.typ` alone, so the three looks get it at once.
+- **Scope: the key.** `core/src/frontmatter.rs` gains `Contents`, on `Headings`' shape, with
+  `None` in place of `Plain`, and `Template` a function that says whether a look is for a
+  document in chapters. **Under `article` and `press-release` any depth is an error**, at the
+  key's own line: *"key 'contents' needs template book or novel or thesis, not 'article'"*. An
+  accepted key that reaches no page would be a silent omission, which §2 refuses. The check
+  waits until the block is read, as `columns` does, because `template` may stand below. A value
+  outside the set is refused at once, as for every such key, under any look. `contents: none`
+  is accepted everywhere and writes nothing.
 
-  - It stands after the title page, the abstract and the keywords, and before everything
-    else, on pages of one column. It opens as a chapter does, and says *Contents* at the
-    top of its later pages.
-  - **Typst's `outline` with `title: none`**, because its own title is a real heading and
-    would withdraw every anchor. The name is styled text.
-  - A chapter's line is bold, with its number but without the word *Chapter*. A section's
-    line is indented under it, with dots to the page number. Every line links.
-  - **The reference list is listed last, as a chapter without a number**, though it is not
-    a heading. `outline` cannot list it, so the page writes that line itself, from the
-    mark the list's opening leaves, with that mark's page.
-  - Titles are stripped of footnotes and citations, as in the line at the top.
-  - The abstract and text before the first `#` are not listed. A `#` inside a quote or a
-    list is, since it is a heading.
+- **Scope: what the emitter writes.** `core/src/emit.rs:header` writes `#contents(depth: 2)`,
+  with the author's own number, on a line of its own **directly under the `#show`**, and puts
+  `contents` **last in the import list**, after `checklist`. For `none` it writes neither.
 
-- **Predictions**, measured in the prototype.
+- **Scope: the page**, in `core/assets/chapters.typ`. `book.typ`, `novel.typ` and
+  `thesis.typ` gain the name in their import from it and nothing else.
+
+  - **How it is reached.** `contents(depth: 2)` returns a `metadata` value, as `abstract` and
+    `keywords` do, and `chaptered` takes it out of the document's own children the same way.
+    It is set after the page of the abstract and the keywords and before everything else, in
+    a `page` call of its own with one column, and may run on to a second page. It passes that
+    call nothing but the columns: unlike the title page, it keeps the page number at its foot.
+  - **Its name** is `begin(look.opening, none, "Contents")`, called **outside a heading, as the
+    reference list calls it**. So *Contents* stands where *References* stands on its page, with
+    the distances of *References* and not a chapter's: 0.5cm and not 0.66cm over the line in
+    `book`, 0.6cm and not 0.66cm in `thesis`. Its mark puts *Contents* at the top of the
+    page's later pages.
+  - **The lines** are Typst's `outline` with `title: none` and `indent: auto`, because its own
+    title is a real heading and would withdraw every anchor. A `show outline.entry` rule draws each.
+  - **The reference list is listed last, as a chapter without a number.** `outline` cannot list
+    it, so the page writes that line itself, from the mark the list's opening leaves, with that
+    mark's page. **The mark says that it is the list**: `begin` gains a named argument, `listed:
+    false`, which goes into the mark beside `opens` and `label`, and `show bibliography` alone
+    passes `true`. The page reads that and never the words or the missing label, because a
+    chapter called *References* in a document without numbers leaves the same two.
+  - **Nothing at the top of the text before the first `#`.** The line at the top reads the last
+    mark before the page, which would be the one *Contents* leaves. So **after** the `page` call
+    stands a second mark, `metadata((opens: false))`, and `page-head` draws nothing where the
+    last mark's `opens` is `false`. Inside the `page` call the mark would silence the page's own
+    later pages. It is `false` and not `none`: a title that is only a footnote has
+    `none` there today, and `book` and `thesis` draw their thin line over such a chapter's pages.
+  - **Titles go through `bare`**, as in the line at the top: footnotes and citations are
+    dropped and a link in a title is its words. Code, a formula, a struck word, an italic or a
+    bold one and an image stand as they stand in the heading, an image at its own size.
+    **Known cost: a cross-reference in a title keeps its own link**, on its own words, over the
+    line's.
+
+**The values.** They are the ones on the pages the author chose from. Distances in `em` are of
+the text's 11pt.
+
+| | A chapter, and *References* | A section, and every deeper level |
+| --- | --- | --- |
+| Type | bold | regular |
+| Space above | 1.3em, 21.39pt from baseline to baseline | the leading, 0.7em, 14.94pt |
+| Number | as in the heading, without *Chapter*; 0.5em after it | the same |
+| Begins | at the margin | its number under the words of the level above; without a number, its words there |
+| Indent where the level above has no number | none | 1.2em a level |
+| Between the words and the page number | nothing, **and never less than 0.8em** | dots, 0.35em apart, 0.4em from the words and from the number |
+| Page number | at the right margin | the same |
+
+The numbers of one level are as wide as the widest, so with ten chapters or more every
+chapter's words begin further in. That, the 1.2em and the 0.5em are Typst's own, by `indent: auto`.
+
+- **A heading below the numbered depth has no number and no gap for one.** So the rule asks the
+  heading's numbering for its answer first and hands `outline` no number where it is empty.
+  `figures: sectioned` under `headings: plain` gives every heading a numbering that answers
+  nothing, and that page is the page without the key `figures`, mark for mark.
+- **A title longer than a line runs on under its own first word**, and its page number stands
+  at the right of its last line. **The number never stands on a line alone and never touches the
+  title**: the last word goes down with it. `sym.wj` before the dots and before the number
+  does the first, and the 0.8em before a chapter's `h(1fr)` the second. *(One title escapes: a
+  hard break inside a heading ends the heading today, in every look, and leaves its number a
+  line too low here. That defect is older than this phase, which does not touch it.)* *The prototype has
+  neither*: a chapter's title that just filled its line stood 0.12pt from its number.
+- **Every line is a link over its whole width**, to the heading or to the list. *In the prototype
+  the line of the reference list was one on its words and its number only.*
+
+**What is listed**
+
+- Every heading down to the depth, one in a quote, a list, a numbered list or a task included.
+- **One in a footnote is listed too**, since Typst counts it and it has a number. It still costs
+  the document every anchor, with the page or without it: that is OQ-17, and this phase does
+  not change it.
+- Not the title, the abstract, the keywords or the text before the first `#`.
+- **A document with no heading that deep still gets the page**, because the author asked for it:
+  its name, and *References* under it where there is a list. A document with `##` alone has
+  its sections listed at their usual indent.
+
+- **Predictions**, measured on 2026-12-28 on a copy of `a47aa04` with the rules above.
 
   1. No golden moves, and every document without the key compiles to the same bytes in all
-     five looks. Measured as in Phase 21, with the same result.
+     five looks.
   2. A contents page adds no anchor and moves each one by the pages it takes.
   3. The reference list's line stands as far under the last chapter's as one chapter's
-     does under another's.
+     does under another's, 21.39pt.
+  4. The contents page of `samples/book/book.md` in the three looks, in `book` at two columns
+     and in `book` with `headings: plain` is the page of the samples, pixel for pixel.
 
-- **Exit gate:** six cases. (1) to (3) run over three looks at one and two columns, with
-  `headings` at `plain`, `1` and `2`, and at `2` under `paragraphs: indented` as well.
+- **Exit gate:** nine cases. (1) to (5) are `core/src/page_tests.rs`, over the three looks at one
+  and two columns. A place agrees to 0.1pt, and in case (5) to 0.02pt.
 
-  (1) **What it lists.** At depth 2, two chapters, one section and the reference list, in
-  that order, each line ending with the page its anchor names, and *References* with the
-  last page. At depth 1 no section. With no bibliography, no such line. At `none`, no page.
+  (1) **Every line, drawn to the values.** `# Ones [@k1][^n]`, `## Subs`, `### Deeps`, `# Twos`
+  and a reference list, with `contents: 3`, under `headings` at `plain`, `1`, `2` and `3`,
+  each with `figures` at `flat` and at `sectioned`. *Contents* and the first line stand here:
 
-  (2) **Where it stands.** After the abstract's page and before the text ahead of the first
-  `#`, whose page has nothing at the top.
+  | | `book` | `novel` | `thesis` |
+  | --- | --- | --- | --- |
+  | *Contents*, baseline | 115.98 | 189.36 | 161.98 |
+  | the line under it | 130.16 | none | 178.99 |
+  | *Ones*, baseline | 171.39 | 241.94 | 228.73 |
 
-  (3) **Anchors.** As many as the document has headings, with and without the page.
+  Below it *Subs* and *Deeps* are 14.94 lower each, *Twos* and *References* 21.39 each, in every
+  look. Across the page, the number and then the words begin at:
 
-  (4) **A long one.** Fifty chapters, listed at depth 1: the contents
-  run to two pages, say *Contents* at the top of the second and not of the first, and
-  every number is right.
+  | `headings` | *Ones*, *Twos* | *Subs* | *Deeps* |
+  | --- | --- | --- | --- |
+  | `plain` | 99.21 | 112.41 | 125.61 |
+  | `1` | 99.21, 110.37 | 110.37 | 123.57 |
+  | `2` | 99.21, 110.37 | 110.37, 128.52 | 128.52 |
+  | `3` | 99.21, 110.37 | 110.37, 128.52 | 128.52, 154.20 |
 
-  (5) **The key.** The error above for both old looks, with `template` above the key and
-  below it, at the key's line. `none` gives the source a document without the key gives. A
-  value outside the set lists the seven names.
+  *References* begins at 99.21 with no number. Each page number ends at 496.06. The two chapters
+  and *References* are bold and have no dots; the other two are neither, and their dots begin
+  4.4pt after the words, end 4.4pt before the number and leave 3.85pt to 4pt between two. **Each line lies
+  inside one link, from 99.21 to 496.06, that leads to the page the line prints**, and there are
+  five links.
 
-  (6) **The rest does not move.** Phase 19's case (7), against Phase 21's commit.
+  (2) **What it lists**, by title and page. The document of (1) at `1`, `2` and `none`, the last
+  with no such page. A chapter `# References` with a reference list, two lines, and without
+  one, one line. No heading and a list; `##` alone at `1`, nothing, and at `2`, its line. A `#` in
+  a quote, a list, a numbered list, a task and a footnote.
 
-- **Close-out.** `README.md`: the key in the example and a paragraph; twelve keys become
-  thirteen; the contract says a look for a document in chapters imports `contents` too, and
-  that a look without one is added to the refusal. `samples/book/book.md` gains
-  `contents: 2`. `samples/showcase/`, an article, cannot carry the key, so its claim to
-  carry *every* key becomes "every key an article takes". `rules/pipeline.md`: the schema,
-  the seventh exported name and which looks have it. `mpdf-005`'s note is drafted with this
-  phase and is in place already. **Letur:** as Phase 21. **Commit plan: two commits, one
-  push**: `feat(mpdf-001)` with the README and the sample, then `spec(mpdf-001)`.
+  (3) **Where it stands, and what it leaves alone.** With and without a title page, with and without an
+  abstract: the page comes after them. Then text before the first `#`, of two pages or more, with
+  **nothing in the top margin, no type and no rule**, and a chapter of two pages or more, which has its line there.
+  There are as many anchors as headings, each one page further than under `none`, and every page
+  after the contents holds the same marks at the same places as under `none`, but for its number.
+  **A chapter whose title is only a footnote keeps the thin line over its later pages** in `book`
+  and `thesis`, asserted in `a_title_that_is_only_a_note_or_a_citation_compiles`, which reads words
+  alone today: it is what fails where `page-head` is silent for `none` as well.
+
+  (4) **Long ones.** Fifty chapters at depth 1 under `headings: 1`: two pages, *Contents* at the top of
+  the second and not of the first, 1 and 2 at their feet, every number the page its anchor names. **Every
+  title begins at 116.02**, the first nine as well, because the widest number has two digits. Then thirty-nine chapters and as many
+  sections, each with a title one letter longer than the last, from less than a line to more
+  than one, under `headings: 2`: no page number stands on a line alone, each ends at 496.06, none is
+  nearer than 8.8pt to its title, and a second line begins under the first. Then titles with
+  code, italics, a citation, a footnote, a formula, a link and an image, after a paragraph that cites another
+  source and another note: the words are listed, the code at 9.5pt and not bold, the italics
+  italic, the image, an SVG of 40 by 30, at the 30pt by 22.5pt it has in the heading; the two marks are not there;
+  there are as many links as lines, and the pages after it are those under `none`.
+
+  (5) **The same page under both values of `paragraphs`**, by `both_ways` and `same_pages`: the
+  document of (1), the fifty chapters and one long title at each level, under `headings` at
+  `plain` and `2`.
+
+  (6) **The key.** The error above for both old looks, with `template` above the key and below it,
+  whole and at the key's line. `none` gives the source a document without the key gives, under all
+  five looks. A value outside the set lists the seven names. Each depth from 1 to 6, under the three
+  looks, reaches the source as its own number, and a document with a heading at every level lists that many lines.
+
+  (7) **What the emitter writes, and who defines it.** A document with every import, a formula and
+  `contents: 3`: its first line ends `diagram, checklist, contents`, and `#contents(depth: 3)` is the
+  line under the `#show`. No golden is edited.
+  `core/tests/golden_test.rs:every_bundled_template_meets_the_call_contract` asks every look for every name, so this one gets
+  **a check of its own beside that list**: `#let contents(` is in the source of `book.typ`, `novel.typ`
+  and `thesis.typ`, each read with `chapters.typ`, and **is not** in the two others.
+  `core/src/page_tests.rs:every_look_exports_every_name`, which compiles, asks the three for a contents page as well: it is
+  what fails where a look does not pass the name on.
+
+  (8) **The rest does not move.** Phase 19's case (7), the build at `8be4838` against the build
+  after this phase, in two target directories, over the text at `a47aa04`, from before
+  `samples/book/book.md` gains the key: 88 files, the 79 with no
+  `template` key run a second time under `press-release`, 167 runs, 136 PDFs and 31 refusals. **Six more runs**, as in Phase 21: `samples/book/book.md` in each of
+  the three looks at one and two columns. All agree. The old build must refuse `contents: 2`
+  under `book` with *unknown key*, and the new one must accept it. `git diff` names neither
+  `template.typ` nor `press-release.typ`.
+
+  (9) **By eye, once**: `samples/book/book.md` with `contents: 2` in the three looks, each at one
+  column, at two and with `headings: plain`, nine PDFs. Every page is looked at for three things:
+  the contents page is as the values say, and is one column at two; its numbers are the pages; and nothing
+  overlaps, is cut or stands outside the margins.
+
+- **Close-out.**
+
+  `README.md`: the key in the frontmatter example, commented out there because the example is an
+  article, and a paragraph beside `headings`; the paragraph on what the three looks share; the tour's sentence on
+  `samples/book/`; the keys whose value is checked against a set. **The contract**: a look for a
+  document in chapters imports `contents` too, the seventh name, and a look without it is named in
+  `frontmatter.rs` as one that refuses the key. `samples/book/book.md` gains `contents: 2`.
+  **`samples/showcase/`, an article, cannot carry the key**, so *every key* becomes *every
+  key an article takes*, twelve of thirteen. `rules/pipeline.md`: the schema, the call, the seventh name and which looks have it, the
+  mark's new field `listed` and its new value `opens: false`, the page. `max_lines` moves to the measured count: the file is
+  at its cap today. `mpdf-005`'s note is in place already.
+
+  **Every sentence that counts the keys or the names** is found by one sweep and read:
+  `grep -rn -i "\btwelve\b\|eleven reach\|six keys\|other five names\|six names\|list is six\|the sixth\|four exported names\|of the five existed\|two front-matter blocks" README.md rules/pipeline.md samples core/src core/tests core/assets`.
+  Most of what it finds counts something else and stays. These change:
+
+  - in `README.md`, *"under all twelve frontmatter keys"*, *"takes twelve keys"*, *"outside the
+    twelve"*, and *"`checklist` is the sixth"*, which gains the seventh;
+  - in `samples/article.md`, *twelve* four times: *"names all twelve at once"* is no longer
+    true of the showcase, and *"The eight keys this file leaves out"* become nine;
+  - in `samples/showcase/`, the heading and the first sentence under it in `showcase.md`, and the table of its `README.md`;
+  - in `README.md` and not found by the sweep, *"An argument is added only where the author has
+    something to ask for"*: this is a question of the author's that crosses as a call, because two
+    looks have no page to give;
+  - in `rules/pipeline.md` and not found by it either, *"`headings` is the one key whose set is not two
+    names"*, *"A title set a second time"*, and the `covers` text;
+  - in `rules/pipeline.md`, *"Twelve keys"*, *"Eleven reach the look"*, *"any of the six keys"*, *"the
+    other five names"* and *"The export list is six"*;
+  - in `core/src/`, the two counts in the module comment of `frontmatter.rs`, *"any of the five
+    existed"* over `Frontmatter::default`, the comment over `header`, and the phases named at the top of `page_tests.rs`;
+  - in `core/tests/golden_test.rs`, *"imports two of the four exported names"* over the contract
+    test, behind since Phase 15, and a paragraph for the new check;
+  - in `core/assets/chapters.typ`, *"the other five names"*, *"the two front-matter blocks"*, the
+    list of what the file shares at its top, and the comments over `begin`, `bare` and `page-head`.
+
+  Case (8) reads the old text, so these edits do not disturb it. **Letur:** as Phase 21.
+  **Commit plan: two commits, one push**: `feat(mpdf-001)` with the README and the samples, then
+  `spec(mpdf-001)`.
 
 
 <!--
