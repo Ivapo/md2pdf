@@ -2,6 +2,48 @@
 
 Append-only. One heading per round, newest first.
 
+### Implementation note — Phase 22 — 2026-12-28 — the gate held, and every prediction with it
+
+**The gate.** Cases (1) to (5) are eight tests in `core/src/page_tests.rs`: one for each of (1), (2), (3) and (5),
+three for (4), and one for the depths of (6). The thin line over a chapter whose title is only a footnote is asserted in
+`a_title_that_is_only_a_note_or_a_citation_compiles`. Case (6) is four tests in `core/src/frontmatter.rs` and one in
+`core/tests/golden_test.rs`, and case (7) one more there, the check in the contract test and the contents page in
+`every_look_exports_every_name`.
+
+**Added to what the review's script asked:**
+- A link is compared by the place it leads to and not by its page alone. In the document of case (1) three headings
+  share a page, so a link to the wrong one of them passed.
+- Both old looks, each with `template` above the key and below it. The script had two of the four.
+- The two halves of case (7) that the script did not have, each shown to fail.
+- The page numbers after the contents page are read and not only left out of the comparison, and the long titles of
+  each level both fit a line and overrun it.
+
+**Case (8), measured**, the build at `8be4838` against the build of this phase's code, in two trees with a target
+directory each, over the text at `a47aa04`. The old build refused the key under every look with *unknown key
+'contents'*; the new one accepted it under the three looks and named them under the two others. 88 files, 167 runs, 136
+PDFs and 31 refusals on each side, and the six runs of `samples/book/book.md`: all 173 agree, byte for byte or word for
+word. The one stand-in image was `fig#2.png`. `git diff` names neither old look and no golden.
+
+**The looks made wrong on purpose**, run against the finished tests in a copy with a switch that loads a look from a
+folder. The right looks pass through the same switch. The review's thirty-five, made again from the finished file, all fail, and so
+do five new ones: links that lead to the first heading on the right page, and a line of *References* that leads to the
+list and not to its opening, both in case (1) alone; and each of the three looks without the name in its import. **Four
+faults were built besides**: `contents` defined in either old look, which the contract test catches; the look asked for before
+the block is read, which the test of case (6) catches; and a call written for `none`. **The last one passed at first.** The
+test compared `none` with a document without the key, and the fault changes both. It now asks as well that nothing is
+written, and fails there; 106 other tests of that file, the goldens among them, fail on it too.
+
+**Case (9), by eye and by position.** Nine PDFs of `samples/book/book.md`, 128 pages: 15, 13 and 14 in `book` as written,
+at two columns and with `headings: plain`, and 15, 13 and 15 in each of the two others. The contents page is page 3 in all nine, one
+column at two, and as the values say. Each of its 21 lines prints the page its title stands on. Nothing overlaps or is
+cut. What passes the right margin is a stop, a comma, a colon or a hyphen that Typst hangs there, by 2.04pt at most, as in Phase 20.
+
+**Predictions.** All four hold. The fourth was measured at 100 dpi against the pages the author chose from: the same pixels
+in all five. The suite goes from 364 passed to 378.
+
+**What differs from the rules the review measured.** Not one value. `contents` leaves a mark of its own key and not one
+more kind of front matter, so `chaptered` tells the two apart by the key.
+
 ### Round 2 — Phase 22 only — 2026-12-28 — the same generalist, resumed with the author's changelog — **READY (converged)**
 
 Verdict: `READY`, zero blocking and nothing new. Phase 22's `reviewed` is set to 2026-12-28. A confirming

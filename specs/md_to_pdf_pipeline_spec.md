@@ -115,7 +115,7 @@ phases:
     by: null
   - name: "Phase 22 — the contents page"
     reviewed: 2026-12-28
-    shipped: null
+    shipped: 2026-12-28
     cut: null
     by: null
 

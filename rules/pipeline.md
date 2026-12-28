@@ -37,12 +37,12 @@ covers: >
   the bundled looks and the call contract they meet, the equation numbering
   the author asks for and the look formats, the figure numbering a document may
   section by, the depth a document numbers its headings to, what sets its paragraphs
-  apart, the several authors one
+  apart, the contents page a document in chapters may ask for, the several authors one
   key carries and the affiliation each of their markers points at, the heading anchors a
   compile reports,
   the Typst world and its bundled fonts, the CLI contract, and the fetch the CLI makes when
   asked and the guards it keeps
-max_lines: 1498
+max_lines: 1532
 generated: 2026-09-04
 ---
 
@@ -967,16 +967,16 @@ marks and the list take the one rule. Under `numeric` the forms still render —
 
 ## The frontmatter
 
-Twelve keys, all optional: `title`, a string; `author` and `affiliation`, lists; `date`, a
+Thirteen keys, all optional: `title`, a string; `author` and `affiliation`, lists; `date`, a
 free string the template typesets verbatim; `columns`, `1` or `2`; `template`, the look,
 `article`, `press-release`, `book`, `novel` or `thesis`; `equations`, `plain` or `numbered`;
-`figures`, `flat` or `sectioned`; `headings`, `plain` or a depth `1`–`6`; `citations`, `numeric` or
+`figures`, `flat` or `sectioned`; `headings`, `plain` or a depth `1`–`6`; `contents`, `none` or a depth `1`–`6`; `citations`, `numeric` or
 `author-date`; `paragraphs`, `spaced` or `indented`; and `bibliography`, a path. An absent
 block is valid, and `core/src/frontmatter.rs:Frontmatter::default` gives the article look,
 no title block, no author, no affiliation, no date, one column, no equation numbers, flat
-figure numbers, unnumbered headings, numeric citation marks, spaced paragraphs and no
-bibliography. Eleven reach the look: `core/src/emit.rs:header` always names all ten arguments
-and the selected file.
+figure numbers, unnumbered headings, no contents page, numeric citation marks, spaced paragraphs
+and no bibliography. Twelve reach the look: `core/src/emit.rs:header` always names all ten arguments
+and the selected file, and writes `contents` as a call where the document asks for the page.
 
 `author` and `affiliation` are lists inside one line, because `core/src/frontmatter.rs:parse`
 refuses an indented line outright and a YAML list is therefore not available.
@@ -1035,9 +1035,9 @@ naming the key and the line. `core/src/frontmatter.rs:parse` holds no
 applies to it unchanged — `bibliography: figures/../refs.bib` is accepted and
 `bibliography: ../refs.bib` is not.
 
-`equations`, `figures`, `headings`, `citations` and `paragraphs` are names against closed sets
-rather than booleans, and `core/src/frontmatter.rs:Equations::from_name`, `Figures::from_name`,
-`Headings::from_name`, `Citations::from_name` and `Paragraphs::from_name` each resolve one exactly as
+`equations`, `figures`, `headings`, `contents`, `citations` and `paragraphs` are names against closed
+sets rather than booleans, and `core/src/frontmatter.rs:Equations::from_name`, `Figures::from_name`,
+`Headings::from_name`, `Contents::from_name`, `Citations::from_name` and `Paragraphs::from_name` each resolve one exactly as
 `Template::from_name` resolves the look.
 The closed set is what makes a further scheme of the *same* question a new name rather than
 a further key — a per-chapter figure restart without a prefix is `figures`' third name and
@@ -1047,7 +1047,7 @@ The author decides whether a document numbers its display equations, whether a f
 number carries its section, how deep its headings number and whether a gap or an indent parts
 two paragraphs; the look decides what each looks like and where it sits.
 
-`headings` is the one key whose set is not two names. Its value is the deepest level that
+`headings` and `contents` are the two keys whose set is seven names. The value of `headings` is the deepest level that
 carries a number, `1` through `6`, and `plain` is the default — a depth rather than a
 boolean because the question is genuinely not binary, and with no `numbered` beside `6`
 because this schema has no synonyms. `core/src/frontmatter.rs:Headings` holds the seven as
@@ -1056,8 +1056,17 @@ schema cannot produce. The value crosses as the string it was written as and the
 converts it, so no depth arithmetic and no numbering format reaches
 `core/src/emit.rs:header`.
 
-**The two keys do not meet on the page, and that is a consequence rather than an
-oversight.** Typst numbers a display equation through `math.equation` and a figure through
+**`contents` is the one key that some looks refuse.** Its value is the deepest level the contents page
+lists, held by `core/src/frontmatter.rs:Contents` on `Headings`' shape with `none` for `plain`.
+`core/src/frontmatter.rs:Template::in_chapters` says which looks have the page, and under `article`
+and `press-release` any depth is an `Error::Frontmatter` at the key's own line, *key 'contents' needs
+template book or novel or thesis, not 'article'*, because a key that reached no page would be a silent
+omission. `core/src/frontmatter.rs:parse` asks it after the whole block is read, as it resolves
+`columns`, since `template` may stand below; a value outside the set is refused at once, under any look.
+`none` is accepted under all five and writes nothing.
+
+**`equations` and `figures` do not meet on the page, and that is a consequence rather
+than an oversight.** Typst numbers a display equation through `math.equation` and a figure through
 `figure`, and `figures` reaches only the second — so a `$$…$$` under
 `equations: numbered` keeps its `(1)` in a sectioned document and takes no section
 prefix.
@@ -1078,7 +1087,7 @@ key is reported before any later construct error.
 That parser is hand-written over a documented YAML subset, not a dependency, and applies
 the dialect's policy: one `key: value` scalar per line, blank and `#` comment lines
 skipped, one pair of quotes stripped. Nesting, a missing colon, an unknown key, a repeated
-key, any other `columns` value, and a name outside its set for any of the six keys that take one are
+key, any other `columns` value, and a name outside its set for any of the seven keys that take one are
 `Error::Frontmatter`, naming the key and the line. A name error lists the names the key
 accepts.
 
@@ -1114,14 +1123,14 @@ and one enum variant.
 
 **`core/assets/chapters.typ` is not a look.** It holds everything the looks for a document in
 chapters share: the page setup, the chapter rule, the line at the top, the front matter, the
-reference list, and every rule about figures, code, headings, equations and citations. No
+contents page, the reference list, and every rule about figures, code, headings, equations and citations. No
 `Template` variant names it, so no `template` key selects it, and the emitter never writes its
 name: only a look file imports it. A look on it draws four things and hands them over in one
 dictionary: `front-page(title, authors, affiliations, date)`; `opening(label, title)`, where
 `label` is *Chapter 1* or `none`; `running(label, title)`, the line at the top; and
 `front: (width: …, name: …)`, the abstract's width and a function that draws what stands over
 it. Its `template` is `#let template(..args) = chaptered((…), ..args)`, and it exports the
-other five names by importing them from the shared file. The shared file also holds
+other six names by importing them from the shared file. The shared file also holds
 `small-name`, the small centred *Abstract* that `novel` and `thesis` hand over as `name`; `book`
 draws its own.
 
@@ -1143,7 +1152,9 @@ the space after an opening is added to what the look writes last. A test in
 restarts the figure counters under `sectioned` and calls `opening`, in two columns inside a
 float over both. The opening leaves a `metadata` mark, and the page's header reads the last
 one: it calls `running` on every page after the one the mark stands on, and draws nothing on
-that page or before the first mark. **Inside a quote, a list, a term list or a footnote a
+that page, before the first mark, or where the last mark's `opens` is `false`. A mark is `(opens: …,
+label: …, listed: …)`: the title through `bare`, *Chapter 1* or `none`, and whether this is the
+reference list, which `show bibliography` alone says. **Inside a quote, a list, a term list or a footnote a
 second, scoped rule sets a `#` where it was written**, at a `##`'s size, because Typst breaks
 no page in a container; it is still counted, so the chapter after it is numbered one higher.
 A preface written as a `#` is numbered as a chapter too. The title page is a `page` call of its
@@ -1152,20 +1163,40 @@ own, with no number, and is page 1, so a printed number is the PDF reader's. **`
 document's own children and sets them on one page of one column, in the author's order, and a
 long abstract runs on. An emitter that wrapped the body would lose them with no error, and a
 test in `core/src/page_tests.rs` holds that it does not. That file reads the lines of each
-page, with their places and sizes, off the compiled frames. A title set a second time, in
-the line at the top, goes through `bare`, which drops its footnotes and citations.
+page, with their places and sizes, off the compiled frames. A title set again, in the line
+at the top and on the contents page, goes through `bare`, which drops its footnotes and citations.
 
-Every look exports `template`, `divider`, `abstract`, `keywords`, `diagram` and `checklist`,
-and its `template` takes `title`, `author`, `affiliation`, `columns`, `date`, `equations`,
+**The contents page is `chapters.typ`'s `contents-page`.** `contents(depth: 2)` returns a `metadata`
+value too, and `chaptered` sets the page after the front matter and before everything else, by a
+`page` call of its own with one column that keeps the page number. Its name is `begin(opening, none,
+"Contents")`, outside a heading as *References* is, so the two stand alike. The lines are Typst's
+`outline` with `title: none`, whose own title is a real heading and would withdraw every anchor, and
+`indent: auto`; a `show outline.entry` rule draws each. A chapter's line is bold, 1.3em under the one
+above, with nothing before its page number and never less than 0.8em; a deeper one is regular, a leading
+under the one above, with dots 0.35em apart. The rule asks a heading's numbering for its answer first and
+hands `outline` no number where it is empty, because Typst leaves a gap even then. `sym.wj` takes a
+title's last word down with a page number that no longer fits. Each line is one link over its whole
+width; a cross-reference in a title keeps its own link over that. **The reference list is no heading, so
+the page writes its line itself**, last, from the mark that says `listed` — not from the words, since a
+chapter called *References* leaves the same ones. After the `page` call stands `metadata((opens:
+false))`, or the text before the first `#` would say *Contents* at its top; it is `false` and not `none`,
+because a title that is only a footnote has `none` and `book` and `thesis` draw their line over it.
+A `#` in a quote, a list, a task or a footnote is listed. A document with no heading that deep still
+gets the page. The page adds no anchor and moves each by the pages it takes.
+
+Every look exports `template`, `divider`, `abstract`, `keywords`, `diagram` and `checklist`, a look for
+a document in chapters `contents` as well, and its `template` takes `title`, `author`, `affiliation`, `columns`, `date`, `equations`,
 `figures`, `headings`, `citations` and `paragraphs` before the trailing `doc`. That is the
 contract, because `core/src/emit.rs:header` names all ten on every call and imports the first two names on every
 document, the third on one that opened an abstract, the fourth on one that opened a keywords
 block, the fifth on one that drew a diagram and the sixth on one that wrote a task list —
 including one only a cited footnote definition carries, since that flag crosses back on the
-math flag's path; a look missing one would fail the compile with an error naming neither the
-document nor the key. **The export list is six and the call is ten** — both front-matter
-blocks, the diagram and the task list cross as functions beside `divider` rather than as
-arguments, and the call stood at eight from `mpdf-001` Phase 11 until `citations` made it nine
+math flag's path. `contents` stands last in the list, on a document that asked for the page, and then
+`#contents(depth: 2)` is the line under the `#show`. A look missing a name would fail the compile with
+an error naming neither the document nor the key. **The export list is six, seven in a look for a
+document in chapters, and the call is ten** — both front-matter blocks, the diagram, the task list and
+the contents page cross as functions beside `divider` rather than as arguments, the last because an
+argument stands on every call and two looks have no such page. The call stood at eight from `mpdf-001` Phase 11 until `citations` made it nine
 in `mpdf-007` Phase 5 and `paragraphs` ten in `mpdf-001` Phase 21. No golden file pins it, so a test in `core/tests/golden_test.rs` reads
 each look's source — a chapter look's together with `chapters.typ` — and asserts it — one needle per
 exported name; two needles for `equations`, the parameter and `math.equation`; two for
@@ -1180,6 +1211,9 @@ because the parameter alone is satisfied by a look that takes it and ignores it.
 second needle is the conversion rather than the comparison: `n.pos().len() <=` is carried by a
 look that hardcoded its own depth and never read the key. `affiliation`'s second is the
 superscript a marker is rendered as, which no look can carry while printing the names alone.
+**`contents` is asked beside that list and not in it**: `#let contents(` is in the source of the three
+looks for a document in chapters and not in the two others. That the three pass it on is held by
+`core/src/page_tests.rs:every_look_exports_every_name`, which compiles a page.
 Each pair leaves the *format* off the list: `(1)` against `1.`, `1.1` against anything else,
 and how far beneath the names an affiliation sits, is each look's own call.
 
