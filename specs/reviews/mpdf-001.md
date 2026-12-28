@@ -36,6 +36,9 @@ paragraph that follows one is set in with no gap above it, nothing else has clos
 stands further out than it does without the key. Every distance between two lines that both PDFs of a pair hold on one page was compared
 as well: only those between two paragraphs differ. The showcase has a page more than in the review, because its text now describes the key.
 
+**Accepted by the author.** They looked at the six PDFs with the key, of case (7), on
+2026-12-28 and accepted them.
+
 **Predictions.** All three hold. The suite goes from 344 passed to 364: the 17 tests above and three for the
 key. It takes 45 seconds of test time where it took 40, each run on its own.
 
