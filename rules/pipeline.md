@@ -42,7 +42,7 @@ covers: >
   compile reports,
   the Typst world and its bundled fonts, the CLI contract, and the fetch the CLI makes when
   asked and the guards it keeps
-max_lines: 1532
+max_lines: 1556
 generated: 2026-09-04
 ---
 
@@ -605,14 +605,17 @@ the two `'\n'` the paragraph arms pushed for a paragraph that is consumed rather
 printed. `core/src/emit.rs:Figure::live` verifies the point where it is spent rather than
 clearing it from the walk's other arms — same frame depth, same recorded call, only
 separator newlines after it — which holds because every write into a `bufs` frame that is
-not one of this file's five truncates is an append, one insert excepted since Phase 12;
+not one of this file's five truncates is an append, two inserts excepted;
 `core/src/emit.rs:take_member`, `core/src/emit.rs:close_group`,
 `core/src/emit.rs:close_abstract` and `core/src/emit.rs:close_keywords` are the other
 truncates — the count read *two* from Phase 5 until Phase 11 re-measured it, and nothing
-mechanical reads it. The insert is the equation label's, and it is narrower than it looks:
-it lands at the end of a *live* `Equation` record, so by that record's own liveness nothing
-but newlines stands after it in the frame, and no offset read afterwards points past it. Its `captioned` flag is the one thing those three checks cannot supply: a
-spliced region carries `#figure(…)`, which the content check accepts.
+mechanical reads it. One insert is the equation label's, and it is narrower than it looks: it
+lands at the end of a *live* `Equation` record, so by that record's own liveness nothing but
+newlines stands after it in the frame, and no offset read afterwards points past it. The
+other is the `\` that `core/src/emit.rs:escape_after` puts before a full stop already
+written, which is the last byte of the buffer then. The record's `captioned` flag is the one
+thing those three checks cannot supply: a spliced region carries `#figure(…)`, which the
+content check accepts.
 
 The caption's content is walked as inline markdown into a frame on the same buffer stack a
 list item uses, so emphasis, code, a link and a `$…$` span all work inside one, and `para`
@@ -715,8 +718,9 @@ discards it. The terms cross as an **array of content** — `#keywords(([a], [b]
 with `core/src/emit.rs:typst_array` over `[…]` wrappers — and **no escape runs there at
 all**: the walk ran `escape_into` at the `Event::Text` arm, so a hyphenated term is already
 `cross\-references` by the time the closer sees it, which inside a string literal would not
-be a string escape and escaped a second time would compound. `;` is not in `SPECIAL`, so the
-separator is a character the escape pass never touches.
+be a string escape and escaped a second time would compound. `;` is not in `SPECIAL`, and the
+one `;` that gets a `\` stands straight after a call. Every call is refused in here, so the
+separator is never escaped.
 
 **A term is plain text, and that is what makes the split safe rather than convenient.** With
 markup permitted a `;` could stand inside `#raw("a;b")`, inside a link's URL or inside a
@@ -753,8 +757,9 @@ silently stops firing. The group leaves the caption, and that is not a substring
 of what stands in the buffer: `core/src/emit.rs:escape_into` has turned `{#fig-two}` into
 `{\#fig\-two}` by then. `core/src/emit.rs:caption_name` reads the name from `Caption.text`,
 the unescaped copy the walk keeps for exactly this test, and the group is stripped from
-the buffer as its own escaped form — exact, because the escape's one positional rule looks
-back no further than the last newline and the group opens with `{`. The emptiness test
+the buffer as its own escaped form — exact, because the group opens with `{`: of the
+escape's two positional rules one looks back no further than the last newline, and the other
+asks only what a piece begins with. The emptiness test
 runs after the strip, so a line carrying a name and no words is refused as a caption with
 no text.
 
@@ -1097,9 +1102,28 @@ accepts.
 `\ # $ * _ ` @ < > [ ] ~ - + = /`. The spec names all of these except `~`, a non-breaking
 space in Typst, and `/`, which opens a `//` line comment.
 
-One rule depends on position: a `.` is escaped when every character before it on the
+Two rules depend on position. A `.` is escaped when every character before it on the
 output line is a digit, because `2. text` at a line start opens a Typst enumeration.
 `core/src/emit.rs:line_is_all_digits` is that test.
+
+**The other is for text straight after a call**, where Typst is still reading code: a `;`
+ends the call and is lost, a `(` is more arguments, and a `.` before a letter is a field.
+`core/src/emit.rs:escape_after` puts a `\` before a `;` or a `(` that comes first there, and
+before a `.` where the next character can begin a Typst name by
+`typst::syntax::is_id_start`. `_` is left out, because it is written `\_` and ends the call.
+It wraps `escape_into`, and only the last branch of the `Event::Text` arm calls it.
+
+What stands there is `core/src/emit.rs:Tail`, on the walk: nothing, a call, or a call and one
+full stop where the piece ended. **It is told by the event and never by the bytes in the
+buffer**, because `#raw("x")` and an author's `"x")` end alike. `core/src/emit.rs:step` sets
+it in one place above the dispatch. These leave a call: the end of an emphasis, a strong
+emphasis, a strikethrough or a link, which covers a citation and a cross-reference; a code
+span; and a note cited before. Everything else clears it, a note cited for the first time
+included, because the label the emitter writes there ends the call. Two cases span events:
+- An image's inline call is written by the event after it, so it counts as a call for that
+  event and not for the next.
+- In `**two**.&eacute;t` the stop and the letter are two events. The stop is written as it is,
+  and the `\` goes in before it when the letter arrives.
 
 `core/src/emit.rs:typst_string` is a second, smaller escape, for what reaches Typst as a
 string literal rather than as markup: the title, the author, every `#raw` content, and

@@ -2,6 +2,38 @@
 
 Append-only. One heading per round, newest first.
 
+### Implementation note — Phase 23 — 2026-12-28 — the gate held, and every prediction with it
+
+**The gate.** Cases (1) to (5) are seven tests in `core/src/page_tests.rs`: one each for (1), (2) and (5), two for (3), the
+places and the starts, and two for (4), the captions and the rest. The two counts the phase names, 351 and 60, are asserted.
+
+**Held closer than the review's script did:**
+- **Case (2) on the emitter of `30399dd`.** Its test and the 60 starts pass there, and the other five fail. So the literal
+  source is the one from before the phase.
+- Case (2), after what is no call: all three plainly, with a `\` and as an entity. The script had left out the plain
+  `(note)` and `\.md`. The source after an autolink, and after an image that opens its paragraph, is compared whole.
+- Case (3) reads the whole line in all eighteen places, with the bullet, the number, the caption's *Figure 1.* or the next cell
+  that stands on it.
+- Case (4) reads the page of every seam, so `` `a](b);c.d` `` must print those characters and not only compile. A caption is
+  read as a line, and so is the reference to it.
+- Case (5) asks for each place by itself. The script counted three lines with the title, and a heading and two later pages are
+  three, so a contents page without it would have passed.
+
+**Case (6), measured**, the build at `30399dd` against the build of this phase's code, in two trees with a target directory
+each, over the text at `30399dd`: 88 files, 173 runs, 142 PDFs and 31 refusals on each side. 170 agree byte for byte or word for
+word. The other three are those of prediction 2: each source has one `\` more, each page one `;` more on one line, and no
+line breaks elsewhere. The old build refused `**two**(note)` with *expected function, found content*, and the new one accepted
+it. `git diff` names no golden, nothing under `core/assets/`, and neither `frontmatter.rs` nor `lib.rs`.
+
+**The wrong fixes**, built again as 33 switches on the finished `emit.rs`, in a third tree. With none on, the seven tests and the
+237 golden ones pass. **All 33 fail, each in the case its row names.** Where the table says *nothing else*, nothing else failed.
+Every full stop escaped moves eight goldens, as the table says. The state kept across an event also makes the emitter panic in
+case (2), where it would put a `\` before a byte that is not there.
+
+**Predictions.** All three hold. The suite goes from 378 passed to 385, one ignored in both.
+
+**What differs from the prototype's rule.** Nothing it writes. An `if` for a `match` on a `bool`, and the comments.
+
 ### Round 2 — Phase 23 only — 2026-12-28 — the same generalist, resumed with the author's changelog — **READY (converged)**
 
 Verdict: `READY`, zero blocking and nothing new. Phase 23's `reviewed` is set to 2026-12-28. The reviewer ran the

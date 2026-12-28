@@ -120,7 +120,7 @@ phases:
     by: null
   - name: "Phase 23 — text straight after bold, code, a link and the like"
     reviewed: 2026-12-28
-    shipped: null
+    shipped: 2026-12-28
     cut: null
     by: null
 
