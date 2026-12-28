@@ -3,7 +3,7 @@
 // other page. `chapters.typ` holds what it shares with the other looks for a
 // document in chapters.
 
-#import "chapters.typ": chaptered, divider, abstract, keywords, diagram, checklist, small-name
+#import "chapters.typ": chaptered, divider, abstract, keywords, diagram, checklist, contents, small-name
 
 // The title page: the title between two rules, everything centred on the page.
 #let front-page(title, authors, affiliations, date) = {

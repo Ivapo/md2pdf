@@ -3,7 +3,7 @@
 // of the page. Everything it shares with the other looks for a document in chapters
 // is in `chapters.typ`; what is here is what it draws for itself.
 
-#import "chapters.typ": chaptered, divider, abstract, keywords, diagram, checklist
+#import "chapters.typ": chaptered, divider, abstract, keywords, diagram, checklist, contents
 
 // The title page: flush left and heavy, under a thick rule, the rest at the foot.
 #let front-page(title, authors, affiliations, date) = {

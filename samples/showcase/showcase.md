@@ -45,10 +45,12 @@ this folder reaches outside it — the bibliography sits beside this file and th
 four figures beside the sections that draw them, which is the only shape a path
 may take. A document and the files it names travel as one folder.
 
-## The frontmatter, all twelve keys
+## The frontmatter, every key an article takes
 
-The block at the top of this file carries every key there is, and all twelve
-are optional. Delete the whole block and the PDF still compiles: it arrives with no
+The block at the top of this file carries every key an article takes, twelve of
+the thirteen there are, and all of them are optional. The one it cannot carry is
+`contents`, which asks for a contents page: only `book`, `novel` and `thesis`
+have one, and under `article` the key is an error. Delete the whole block and the PDF still compiles: it arrives with no
 title block, one column, no numbers on anything, and no reference list.
 
 `title`, `author`, `affiliation` and `date` become the block at the top of the

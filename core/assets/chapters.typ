@@ -1,6 +1,6 @@
 // What the looks for a document in chapters share: the page, the chapter rule, the
-// running line, the front matter, the reference list, and every rule about
-// figures, code and citations. `book.typ` is one of them. This file is not a look:
+// running line, the front matter, the contents page, the reference list, and every rule
+// about figures, code and citations. `book.typ` is one of them. This file is not a look:
 // no `template` key names it, and it reaches the compiler as `math.typ` does, bound
 // beside the looks in `core/src/lib.rs:TypstWorld`.
 //
@@ -14,7 +14,8 @@
 //                             arguments that draws what is set over it
 //
 // Its `template` is `#let template(..args) = chaptered((…), ..args)`, and it
-// exports the other five names of the call contract by importing them from here.
+// exports the other names of the call contract by importing them from here. There are
+// six, and `contents` is the one that only a look for a document in chapters has.
 //
 // **Nothing here is a Typst `heading`** but the headings the author wrote.
 // `core` pairs headings with markdown lines by counting both, and one more
@@ -24,8 +25,8 @@
 #let folio(n) = align(center, text(size: 10pt, n))
 
 // A title without its notes and its citations. The line at the top of a page sets
-// a chapter's title a second time, and a footnote or a citation set twice is a
-// note printed twice and a source cited too early.
+// a chapter's title a second time and the contents page a third, and a footnote or a
+// citation set again is a note printed again and a source cited too early.
 #let bare(it) = {
   if type(it) != content { return it }
   let kind = it.func()
@@ -36,13 +37,17 @@
   it
 }
 
-// Open a chapter or the reference list at the head of a page. The caller has
-// broken the page. The `metadata` is what the line at the top of the *other*
+// Open a chapter, the contents page or the reference list at the head of a page. The
+// caller has broken the page. The `metadata` is what the line at the top of the *other*
 // pages reads, and it is not a heading, because `core` counts headings. In two
 // columns the opening spans both.
-#let begin(opening, label, title) = {
+//
+// `listed` says that this is the reference list, which the contents page lists from
+// this mark. Neither the words nor the missing label could say it: a chapter called
+// *References* in a document without numbers leaves the same two.
+#let begin(opening, label, title, listed: false) = {
   let held = {
-    metadata((opens: bare(title), label: label))
+    metadata((opens: bare(title), label: label, listed: listed))
     set text(hyphenate: false)
     set par(justify: false)
     opening(label, title)
@@ -53,7 +58,10 @@
 }
 
 // What the top of this page says: the title of the part it belongs to, and
-// nothing on the page that part opens or before the first one.
+// nothing on the page that part opens or before the first one. Nothing either where
+// the last mark's `opens` is `false`, which is the text between the contents page and
+// the first chapter. `none` is not that: it is a title that is only a note, and the
+// look draws its line over such a chapter without words.
 #let page-head(running) = context {
   let now = here().page()
   let last = none
@@ -62,7 +70,7 @@
     if mark.location().page() > now { break }
     last = mark
   }
-  if last != none and last.location().page() < now {
+  if last != none and last.value.opens != false and last.location().page() < now {
     running(last.value.label, last.value.opens)
   }
 }
@@ -73,6 +81,59 @@
   below: 1.4em,
   line(length: 100%, stroke: 0.5pt + luma(60%)),
 )
+
+// The contents page: its name as the reference list draws its own, then one line for
+// each heading down to `depth`, then one for the reference list.
+//
+// **The lines are Typst's `outline` without its title**, because that title is a real
+// heading and would withdraw every anchor. It is a `page` call of its own, so that it is
+// one column in every document, and it keeps the page number and the line at the top.
+#let contents-page(opening, depth) = {
+  // A title and its page number. A chapter's is parted from it by nothing, and never by
+  // less than 0.8em; a deeper one's by dots. The word joiner takes the title's last word
+  // down with a number that no longer fits, so that no number stands on a line alone.
+  let row(title, level, number) = {
+    title
+    if level == 1 {
+      h(0.8em)
+      h(1fr)
+    } else {
+      h(0.4em)
+      sym.wj
+      box(width: 1fr, repeat(gap: 0.35em, "."))
+      h(0.4em)
+    }
+    sym.wj
+    number
+  }
+  page(columns: 1, {
+    begin(opening, none, "Contents")
+    show outline.entry: it => {
+      let (rule, place) = (it.element.numbering, it.element.location())
+      // Asked for its answer first: a heading below the numbered depth has a numbering
+      // that answers nothing, and Typst would leave the gap for one.
+      let number = if rule != none { numbering(rule, ..counter(heading).at(place)) }
+      link(place, it.indented(
+        if number != none { number },
+        row(bare(it.body()), it.level, it.page()),
+      ))
+    }
+    show outline.entry.where(level: 1): set block(above: 1.3em)
+    show outline.entry.where(level: 1): set text(weight: "bold")
+    outline(title: none, depth: depth, indent: auto)
+    // The reference list is no heading, so `outline` cannot list it. Its opening's own
+    // mark says where it is.
+    context for mark in query(metadata) {
+      if type(mark.value) != dictionary or not mark.value.at("listed", default: false) { continue }
+      let place = mark.location()
+      set text(weight: "bold")
+      link(place, block(above: 1.3em, width: 100%, row(mark.value.opens, 1, str(place.page()))))
+    }
+  })
+  // **After the page and not in it**: the line at the top of the text that follows would
+  // say *Contents*, and in it this would silence the page's own later pages.
+  metadata((opens: false))
+}
 
 #let chaptered(look, title: none, author: none, affiliation: none, columns: 1, date: none, equations: "plain", figures: "flat", headings: "plain", citations: "numeric", paragraphs: "spaced", doc) = {
   set page(
@@ -181,7 +242,7 @@
   set bibliography(style: if citations == "author-date" { "harvard-cite-them-right" } else { "ieee" })
   show bibliography: it => {
     pagebreak(weak: true)
-    begin(look.opening, none, "References")
+    begin(look.opening, none, "References", listed: true)
     it
   }
 
@@ -216,10 +277,10 @@
   // the document here and set together, in the author's order. Nothing floats: a
   // float cannot run on to a second page, and an abstract may.
   let parts = if doc.has("children") { doc.children } else { (doc,) }
-  let is-front(part) = {
-    part.func() == metadata and type(part.value) == dictionary and "front" in part.value
+  let holds(part, key) = {
+    part.func() == metadata and type(part.value) == dictionary and key in part.value
   }
-  let front = parts.filter(is-front)
+  let front = parts.filter(part => holds(part, "front"))
   if front.len() > 0 {
     page(columns: 1, align(center, block(width: look.front.width, align(left, {
       for (index, part) in front.enumerate() {
@@ -239,12 +300,18 @@
       }
     }))))
   }
-  parts.filter(part => not is-front(part)).join()
+  // The contents page is asked for on the line under the `#show`, and stands here.
+  for part in parts.filter(part => holds(part, "contents")) {
+    contents-page(look.opening, part.value.contents)
+  }
+  parts.filter(part => not (holds(part, "front") or holds(part, "contents"))).join()
 }
 
-// What the emitter calls for the two front-matter blocks. `chaptered` sets them.
+// What the emitter calls for the two front-matter blocks and for the contents page.
+// `chaptered` sets all three.
 #let abstract(body) = metadata((front: "abstract", words: body))
 #let keywords(terms) = metadata((front: "keywords", words: terms.join(", ")))
+#let contents(depth: 2) = metadata((contents: depth))
 
 // The abstract's name as `novel` and `thesis` set it: small, centred, a little down
 // the page. It is styled text and not a heading. `book` sets its own.

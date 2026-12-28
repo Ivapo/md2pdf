@@ -2,7 +2,7 @@
 // a chapter opening set well down the page. `chapters.typ` holds what it shares with
 // the other looks for a document in chapters.
 
-#import "chapters.typ": chaptered, divider, abstract, keywords, diagram, checklist, small-name
+#import "chapters.typ": chaptered, divider, abstract, keywords, diagram, checklist, contents, small-name
 
 // The title page: centred, with 27% of the height empty over it, the date at the foot.
 #let front-page(title, authors, affiliations, date) = {

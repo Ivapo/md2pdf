@@ -43,8 +43,9 @@ and its own bundle.
 Locally, **`samples/showcase/` is one document that uses every construct in the dialect** —
 every inline and block form, the abstract it opens with and the keywords beside it, captions,
 groups, names and cross-references, both forms of math, a diagram, footnotes, and citations
-against the fake bibliography beside it, under all twelve frontmatter keys, and written across six files
-because that is a construct too. It is the fastest way to see the whole surface set on a page:
+against the fake bibliography beside it, under every frontmatter key an article takes, twelve of
+the thirteen, and written across six files because that is a construct too. It is the fastest way
+to see the whole surface set on a page:
 
 ```console
 $ ./target/release/md2pdf samples/showcase/showcase.md
@@ -71,8 +72,8 @@ $ open samples/press-release.pdf
 ```
 
 `samples/book/` is something long in chapters, under the third look: a master and three
-chapter files, with a title page, two figures, tables, a listing, numbered equations and a
-reference list. Every `#` in it opens a page of its own:
+chapter files, with a title page, a contents page, two figures, tables, a listing, numbered
+equations and a reference list. Every `#` in it opens a page of its own:
 
 ```console
 $ ./target/release/md2pdf samples/book/book.md
@@ -819,7 +820,7 @@ bibliography that does not parse, and one whose extension is neither `.yml`, `.y
 
 ## Frontmatter
 
-A leading `---` block controls the layout. It takes twelve keys, all optional:
+A leading `---` block controls the layout. It takes thirteen keys, all optional:
 
 ```markdown
 ---
@@ -832,6 +833,7 @@ columns: 1                  # 1 or 2
 equations: numbered         # numbered or plain
 figures: sectioned          # sectioned or flat
 headings: 2                 # plain, or a depth from 1 to 6
+# contents: 2               # none, or a depth from 1 to 6; book, novel and thesis only
 citations: author-date      # numeric or author-date
 paragraphs: indented        # spaced or indented
 bibliography: refs.yml      # a Hayagriva .yml/.yaml or BibLaTeX .bib file
@@ -853,7 +855,8 @@ end, and `thesis` a thesis or a report.
 
 All three number their pages, and say *Chapter 1* above a chapter's title when the document
 says `headings: 1` or deeper. The abstract and the keywords share a page after the title
-page, and the reference list opens a page of its own. A preface written as a `#` heading is
+page, a contents page follows them where `contents` asks for one, and the reference list opens
+a page of its own. A preface written as a `#` heading is
 numbered as a chapter, because the dialect has no way to say that one heading takes none.
 
 Every look sets a single column unless the document says `columns: 2`, and a `columns`
@@ -905,6 +908,15 @@ nothing gets no heading numbers and reads exactly as it did before. There is no 
 two numbering keys compose: under `figures: sectioned` and `headings: 2` a document reads
 *1.1 Background* and *Table 1.2* on the same page.
 
+`contents: 2` gives a document in chapters a contents page, which lists its chapters and
+sections with their page numbers. The value is the deepest level listed, `1` to `6`, as in
+`headings`; `none` is the default. The page stands after the title page and the abstract,
+before everything else, and is one column in every document. Every line of it is a link. A
+heading keeps the number `headings` gives it, and the reference list comes last. A footnote or a
+citation in a title is left out there, and a `#` inside a quote or a list is listed like any
+other, because it is a heading. **`article` and `press-release` have no such page**,
+so a depth under either of them is an error and not a key that does nothing.
+
 `citations: author-date` makes every mark name its source — *Knuth (1986)* in a sentence,
 *(Knuth, 1986)* in a parenthesis — and sets the reference list alphabetically. `numeric`
 is the default, so a file that says nothing gets the `[1]` it always did, with the list in
@@ -924,9 +936,9 @@ Without `title`, `author`, `affiliation` and `date` together, the PDF gets no ti
 and `book`, `novel` and `thesis` set no title page.
 Without the frontmatter altogether, it gets every default.
 
-A key outside the twelve, a `columns` value other than `1` or `2`, or a `template`,
-`equations`, `figures`, `headings`, `citations` or `paragraphs` value outside its set, is an
-error that names the key and its line:
+A key outside the thirteen, a `columns` value other than `1` or `2`, or a `template`,
+`equations`, `figures`, `headings`, `contents`, `citations` or `paragraphs` value outside its
+set, is an error that names the key and its line:
 
 ```console
 $ md2pdf paper.md
@@ -960,7 +972,9 @@ argument. `md2pdf` names all ten on every call, and imports `abstract`, `keyword
 `chapters.typ`, and draws a title page, a chapter opening, a running line and what stands
 over the abstract, for which `chapters.typ` has a small centred name ready, `small-name`. It
 hands those four over in one dictionary, and `chapters.typ` takes the ten arguments and does
-the rest.
+the rest. **It imports a seventh name too, `contents`**, which `md2pdf` asks for where a document
+wants a contents page. A look without that page is named in `core/src/frontmatter.rs` as one that
+refuses the key.
 
 `author` arrives as an
 array of `(name, markers)` dictionaries and `affiliation` as an array of strings: what
@@ -972,13 +986,16 @@ rules, taking no argument at all. A table's header row, a code block's font, a f
 caption, the space between a group's members and how far off the margin a block of code
 sits all reach a look that way — which is why neither a caption nor a group widened the
 call at all. Neither front-matter block does either: they are the third and fourth exported
-names beside `divider`, not arguments, and `checklist` is the sixth. `diagram` is the
+names beside `divider`, not arguments, `checklist` is the sixth, and `contents` the seventh,
+which only a look for a document in chapters has. `diagram` is the
 fifth, and the one place a caption crosses into a look: whether a diagram floats across the page depends on its width against
 the page, so the look builds that figure itself, around the caption and the name it is
 handed. An argument is added only where the *author* has something to ask for, which is
 what `equations`, `figures`, `headings`, `citations` and `paragraphs` are: the five questions a
 look cannot answer on its own, because the answer is a fact about the document rather than about the
-house style.
+house style. `contents` is a question of the author's too and still no argument: an argument stands
+on every call, and two of the looks have no such page to give. So it crosses as a call of its own,
+`#contents(depth: 2)`, written only where the document asks.
 
 ## Licence
 

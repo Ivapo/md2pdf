@@ -3,7 +3,7 @@
 //! what stands at its head and its foot, and where each line sits.
 //!
 //! **Here and not in `tests/`** because the public API returns only bytes. The
-//! exit gates of `mpdf-001` Phases 19 to 21 are written against this file, and each
+//! exit gates of `mpdf-001` Phases 19 to 22 are written against this file, and each
 //! test names the case it is: Phase 19's, where it names no phase.
 
 use super::*;
@@ -234,6 +234,10 @@ fn the_head_and_the_foot_of_every_page() {
 
 /// A title that is nothing but a note or a citation leaves the line at the top
 /// empty, and the document still compiles, as it does under the other looks.
+///
+/// Its words are empty and its line is not: `book` and `thesis` draw their thin line over
+/// such a chapter's later pages. Phase 22's gate (3) asks that too, because the text after
+/// a contents page is what must have none.
 #[test]
 fn a_title_that_is_only_a_note_or_a_citation_compiles() {
     let text = long(12);
@@ -251,6 +255,14 @@ fn a_title_that_is_only_a_note_or_a_citation_compiles() {
             let pages = pages(&md, &[library(1)]);
             assert!(pages.len() > 2, "{look:?}, {title}: the text is too short");
             assert!(head(&pages[1]).join("").is_empty(), "{look:?}, {title}");
+            let ruled = marks(&md, &[library(1)])[1]
+                .iter()
+                .any(|mark| mark.kind == Kind::Rule && mark.y < TOP);
+            assert_eq!(
+                ruled,
+                !look.contains("novel"),
+                "{look:?}, {title}: the thin line at the top"
+            );
         }
     }
 }
@@ -481,21 +493,29 @@ fn a_book_in_sections_is_the_book_in_one_file() {
 ///
 /// The needles over a look's source cannot say this of a look built on
 /// `chapters.typ`: they find the definition there whether or not the look imports it.
+///
+/// The three looks for a document in chapters are asked for a contents page as well,
+/// which is Phase 22's gate (7): a look that does not pass that name on fails here.
 #[test]
 fn every_look_exports_every_name() {
     let md = "::: abstract\n\nA.\n\n:::\n\n::: keywords\n\nk\n\n:::\n\n# H\n\n- [x] done\n\n---\n\n\
               ```mermaid\nflowchart TB\n  A --> B\n```\n";
     for look in crate::frontmatter::Template::ALL {
-        let md = format!("---\ntemplate: {}\n---\n\n{md}", look.name());
+        let (key, seventh) = match look.in_chapters() {
+            true => ("contents: 2\n", Some("contents")),
+            false => ("", None),
+        };
+        let md = format!("---\ntemplate: {}\n{key}---\n\n{md}", look.name());
         let source = md_to_typst(&md, &[]).unwrap();
-        for name in [
+        let names = [
             "template",
             "divider",
             "abstract",
             "keywords",
             "diagram",
             "checklist",
-        ] {
+        ];
+        for name in names.into_iter().chain(seventh) {
             assert!(
                 source.lines().next().unwrap().contains(name),
                 "{name} is not imported"
@@ -1461,4 +1481,685 @@ fn an_author_date_reference_list_stays() {
 #[test]
 fn a_title_block_and_the_first_paragraph_stay() {
     what_a_look_sets_for_itself_stays("", "Body.\n", |_, _, _| {});
+}
+
+// ---- Phase 22, the contents page ----
+
+/// A place in the compiled document: the page, and the distance from its left and its
+/// top edge in pt.
+type Place = (usize, f64, f64);
+
+/// One link on a page: its four edges in pt, and the place it leads to, where Typst
+/// knows one.
+#[derive(Debug, Clone, Copy)]
+struct Leads {
+    top: f64,
+    foot: f64,
+    left: f64,
+    right: f64,
+    to: Option<Place>,
+}
+
+/// Every link to a place in the document, by page, and where each heading stands.
+///
+/// It compiles for itself, because a link carries a location and only the document it
+/// came from can say what place that is.
+fn links(md: &str, assets: &[Asset]) -> (Vec<Vec<Leads>>, Vec<Place>) {
+    use typst::introspection::Location;
+    use typst::model::Destination;
+
+    fn walk(
+        frame: &Frame,
+        at: Point,
+        to: &dyn Fn(Location) -> Option<Place>,
+        out: &mut Vec<Leads>,
+    ) {
+        for (offset, item) in frame.items() {
+            let here = at + *offset;
+            match item {
+                FrameItem::Group(group) => walk(&group.frame, here, to, out),
+                FrameItem::Link(Destination::Location(place), size) => out.push(Leads {
+                    top: here.y.to_pt(),
+                    foot: (here.y + size.y).to_pt(),
+                    left: here.x.to_pt(),
+                    right: (here.x + size.x).to_pt(),
+                    to: to(*place),
+                }),
+                _ => {}
+            }
+        }
+    }
+
+    let (joined, sources) = sections::assemble(md, assets).unwrap();
+    let emitted = emit::emit(&joined, &sources).unwrap();
+    let assets = collect(&emitted, assets).unwrap();
+    let world = TypstWorld::new(emitted.source, assets).unwrap();
+    let Warned { output, .. } = typst::compile(&world);
+    let document = output.unwrap_or_else(|diags| panic!("{}", join(&diags)));
+    typst_pdf::pdf(&document, &PdfOptions::default()).unwrap();
+
+    let introspector = document.introspector();
+    let place = |location: Location| -> Option<Place> {
+        let found = introspector.position(location)?;
+        let (x, y) = (found.point.x.to_pt(), found.point.y.to_pt());
+        Some((found.page.get(), x, y))
+    };
+    let headings = introspector
+        .query(&HeadingElem::ELEM.select())
+        .iter()
+        .map(|heading| place(heading.location().unwrap()).unwrap())
+        .collect();
+    let links = document
+        .pages()
+        .iter()
+        .map(|page| {
+            let mut found = Vec::new();
+            walk(&page.frame, Point::zero(), &place, &mut found);
+            found.sort_by(|a, b| a.top.total_cmp(&b.top));
+            found
+        })
+        .collect();
+    (links, headings)
+}
+
+/// One line of a contents page, as it stands on the paper. A title that runs on to a
+/// second line is two of these, and only the last has a page number.
+#[derive(Debug, Clone)]
+struct Entry {
+    y: f64,
+    /// The heading's number and its left edge.
+    number: Option<(String, f64)>,
+    title: String,
+    left: f64,
+    right: f64,
+    /// The page the line prints, and that number's two edges.
+    page: Option<(usize, f64, f64)>,
+    bold: bool,
+    /// Each dot's two edges.
+    dots: Vec<(f64, f64)>,
+}
+
+/// The lines of a contents page between its name and its foot, top to bottom.
+///
+/// The page number is told from the title by where it stands: digits that end at the
+/// right margin. The word joiners the look writes are no glyphs, and are left out.
+fn entries(page: &[Mark]) -> Vec<Entry> {
+    let mut rows: Vec<Vec<&Mark>> = Vec::new();
+    let mut lines: Vec<&Mark> = page
+        .iter()
+        .filter(|mark| mark.kind == Kind::Type && mark.size < 12.0)
+        .filter(|mark| mark.y > TOP && mark.y < PAGE.1 - TOP)
+        .collect();
+    lines.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.left.total_cmp(&b.left)));
+    for mark in lines {
+        match rows.last_mut() {
+            Some(row) if (row[0].y - mark.y).abs() < 0.5 => row.push(mark),
+            _ => rows.push(vec![mark]),
+        }
+    }
+
+    let clean = |mark: &Mark| words(mark).replace('\u{2060}', "");
+    let digits = |said: &str| !said.is_empty() && said.bytes().all(|b| b.is_ascii_digit());
+    let read = |row: Vec<&Mark>| {
+        let (dots, mut rest): (Vec<&Mark>, Vec<&Mark>) =
+            row.iter().partition(|mark| clean(mark) == ".");
+        let page = rest
+            .last()
+            .filter(|mark| digits(&clean(mark)) && near(mark.right, RIGHT))
+            .map(|mark| (clean(mark).parse().unwrap(), mark.left, mark.right));
+        if page.is_some() {
+            rest.pop();
+        }
+        let number = rest
+            .first()
+            .filter(|mark| clean(mark).split('.').all(digits))
+            .map(|mark| (clean(mark), mark.left));
+        if number.is_some() {
+            rest.remove(0);
+        }
+        let title: String = rest
+            .iter()
+            .map(|mark| mark.words.as_deref().unwrap().replace('\u{2060}', ""))
+            .collect();
+        Entry {
+            y: row[0].y,
+            number,
+            title: title.trim().to_string(),
+            left: rest.first().map_or(0.0, |mark| mark.left),
+            right: rest.last().map_or(0.0, |mark| mark.right),
+            page,
+            bold: row.iter().all(|mark| mark.bold),
+            dots: dots.iter().map(|mark| (mark.left, mark.right)).collect(),
+        }
+    };
+    rows.into_iter().map(read).collect()
+}
+
+/// A chapter with a section and a deeper one under it, a second chapter, and notes and
+/// citations in a title and in the text. The first three headings share a page.
+const LISTED: &str = "# Ones [@k1][^n]\n\nBody[^m].\n\n## Subs\n\nBody.\n\n### Deeps\n\nBody.\n\n\
+                      # Twos\n\nBody.\n\n[^n]: A note.\n\n[^m]: Another.\n";
+
+/// A document under one look at one column count, with a reference list where it cites.
+fn asking(look: &str, columns: u8, keys: &str, text: &str) -> String {
+    let list = if text.contains("[@") {
+        "bibliography: r.bib\n"
+    } else {
+        ""
+    };
+    format!("---\ntemplate: {look}\ncolumns: {columns}\n{list}{keys}---\n\n{text}")
+}
+
+/// What is not at the foot of a page, on every page.
+fn above_the_foot(pages: &[Vec<Mark>]) -> Vec<Vec<Mark>> {
+    let above = |page: &Vec<Mark>| {
+        let kept = page.iter().filter(|mark| mark.y < PAGE.1 - TOP);
+        kept.cloned().collect()
+    };
+    pages.iter().map(above).collect()
+}
+
+/// Phase 22's gate (1). Every line of the page is drawn to the values: its height, its
+/// number, its words, its dots and its page number, and the link over its whole width.
+///
+/// **A link is compared by the place it leads to and not by its page alone**, because
+/// the first three headings share one: a link to the wrong one of them would pass. The
+/// reference list is no heading, so its link leads to the top of the opening instead.
+#[test]
+fn every_line_of_the_contents_page_is_drawn_to_the_values() {
+    let titles = ["Ones", "Subs", "Deeps", "Twos", "References"];
+    let down = [0.0, 14.94, 14.94, 21.39, 21.39];
+    // For each line, its number with the edge that begins at, and the edge of its words.
+    type Edges = [(Option<(&'static str, f64)>, f64); 5];
+    let across: [(&str, Edges); 4] = [
+        (
+            "plain",
+            [
+                (None, 99.21),
+                (None, 112.41),
+                (None, 125.61),
+                (None, 99.21),
+                (None, 99.21),
+            ],
+        ),
+        (
+            "1",
+            [
+                (Some(("1", 99.21)), 110.37),
+                (None, 110.37),
+                (None, 123.57),
+                (Some(("2", 99.21)), 110.37),
+                (None, 99.21),
+            ],
+        ),
+        (
+            "2",
+            [
+                (Some(("1", 99.21)), 110.37),
+                (Some(("1.1", 110.37)), 128.52),
+                (None, 128.52),
+                (Some(("2", 99.21)), 110.37),
+                (None, 99.21),
+            ],
+        ),
+        (
+            "3",
+            [
+                (Some(("1", 99.21)), 110.37),
+                (Some(("1.1", 110.37)), 128.52),
+                (Some(("1.1.1", 128.52)), 154.20),
+                (Some(("2", 99.21)), 110.37),
+                (None, 99.21),
+            ],
+        ),
+    ];
+    for (look, name, under, first) in [
+        ("book", 115.98, Some(130.16), 171.39),
+        ("novel", 189.36, None, 241.94),
+        ("thesis", 161.98, Some(178.99), 228.73),
+    ] {
+        for columns in [1, 2] {
+            for (headings, edges) in &across {
+                for figures in ["flat", "sectioned"] {
+                    let what = format!("{look} at {columns}, headings {headings}, {figures}");
+                    let keys = format!("headings: {headings}\nfigures: {figures}\ncontents: 3\n");
+                    let md = asking(look, columns, &keys, LISTED);
+                    let assets = [library(3)];
+                    let pages = marks(&md, &assets);
+                    let page = &pages[0];
+
+                    assert_eq!(words(&page[0]), "Contents", "{what}");
+                    assert!(near(page[0].y, name), "{what}: {:?}", page[0]);
+                    let rules: Vec<f64> = page
+                        .iter()
+                        .filter(|mark| mark.kind == Kind::Rule)
+                        .map(|mark| mark.y)
+                        .collect();
+                    assert!(
+                        rules.len() == usize::from(under.is_some())
+                            && under.is_none_or(|y| near(rules[0], y)),
+                        "{what}: the line under the name: {rules:?}"
+                    );
+
+                    let lines = entries(page);
+                    let said: Vec<&str> = lines.iter().map(|line| line.title.as_str()).collect();
+                    assert_eq!(said, titles, "{what}");
+
+                    let (links, places) = links(&md, &assets);
+                    assert_eq!(links[0].len(), 5, "{what}: {:?}", links[0]);
+                    assert_eq!(places.len(), 4, "{what}: headings");
+                    assert!(
+                        (0..3).all(|n| places[n].0 == places[0].0)
+                            && places[0].2 + 1.0 < places[1].2
+                            && places[1].2 + 1.0 < places[2].2,
+                        "{what}: the three do not share a page at three places: {places:?}"
+                    );
+
+                    let mut y = first;
+                    for (index, line) in lines.iter().enumerate() {
+                        y += down[index];
+                        let what = format!("{what}: {line:#?}");
+                        let (number, left) = &edges[index];
+                        assert!(near(line.y, y), "wanted at {y}, {what}");
+                        assert_eq!(
+                            line.number.as_ref().map(|(said, _)| said.as_str()),
+                            number.map(|(said, _)| said),
+                            "{what}"
+                        );
+                        if let (Some((_, found)), Some((_, want))) = (&line.number, number) {
+                            assert!(near(*found, *want), "the number's edge, {what}");
+                        }
+                        assert!(near(line.left, *left), "the words' edge, {what}");
+
+                        let (to, at, end) = line.page.expect("a page number");
+                        assert_eq!(to, [2, 2, 2, 3, 4][index], "{what}");
+                        assert!(near(end, RIGHT), "{what}");
+
+                        let chapter = [0, 3, 4].contains(&index);
+                        assert_eq!(
+                            (line.bold, line.dots.is_empty()),
+                            (chapter, chapter),
+                            "{what}"
+                        );
+                        if !chapter {
+                            let (from, last) = (line.dots[0], line.dots.last().unwrap());
+                            assert!(
+                                near(from.0, line.right + 4.4) && near(last.1, at - 4.4),
+                                "the ends of the dots, {what}"
+                            );
+                            for two in line.dots.windows(2) {
+                                let gap = two[1].0 - two[0].1;
+                                assert!((3.84..4.0).contains(&gap), "{gap} between, {what}");
+                            }
+                        }
+
+                        let link = &links[0][index];
+                        let what = format!("{link:#?}, {what}");
+                        assert!(link.top < line.y && link.foot > line.y - 0.1, "{what}");
+                        assert!(near(link.left, LEFT) && near(link.right, RIGHT), "{what}");
+                        let leads = link.to.expect("a place");
+                        assert_eq!(leads.0, to, "{what}");
+                        match places.get(index) {
+                            Some(place) => assert_eq!(leads, *place, "{what}"),
+                            None => {
+                                let opening = pages[to - 1]
+                                    .iter()
+                                    .find(|mark| words(mark) == "References")
+                                    .expect("the list's opening");
+                                assert!(
+                                    leads.2 > TOP - 0.1 && leads.2 < opening.y,
+                                    "not the opening at {}, {what}",
+                                    opening.y
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Phase 22's gate (2). What the page lists, by title and page, and what it does not.
+#[test]
+fn the_contents_page_lists_every_heading_down_to_its_depth() {
+    let nested = "# One\n\n> # Quoted\n\nText.\n\n- # Item\n\nText.\n\n1. # Numbered\n\nText.\n\n\
+                  - [ ] a\n\n    # Task\n\n# Two\n\nBody [@k0].\n";
+    let noted = "# One\n\nBody [@k0][^n].\n\n# Two\n\n[^n]: # Noted\n";
+    let cases: [(&str, &str, &[(&str, usize)]); 9] = [
+        ("1", LISTED, &[("Ones", 2), ("Twos", 3), ("References", 4)]),
+        (
+            "2",
+            LISTED,
+            &[("Ones", 2), ("Subs", 2), ("Twos", 3), ("References", 4)],
+        ),
+        // The list is told from a chapter of the same name.
+        (
+            "1",
+            "# References\n\nBody [@k0].\n",
+            &[("References", 2), ("References", 3)],
+        ),
+        ("1", "# References\n\nBody.\n", &[("References", 2)]),
+        // No heading that deep, and the page is there all the same.
+        ("2", "Body [@k0].\n", &[("References", 3)]),
+        ("1", "## Sub\n\nBody.\n", &[]),
+        ("2", "## Sub\n\nBody.\n", &[("Sub", 2)]),
+        (
+            "1",
+            nested,
+            &[
+                ("One", 2),
+                ("Quoted", 2),
+                ("Item", 2),
+                ("Numbered", 2),
+                ("Task", 2),
+                ("Two", 3),
+                ("References", 4),
+            ],
+        ),
+        (
+            "1",
+            noted,
+            &[("One", 2), ("Noted", 2), ("Two", 3), ("References", 4)],
+        ),
+    ];
+    for look in ["book", "novel", "thesis"] {
+        for columns in [1, 2] {
+            for (depth, text, want) in &cases {
+                let what = format!("{look} at {columns}, {depth}, {text:?}");
+                let md = asking(look, columns, &format!("contents: {depth}\n"), text);
+                let page = &marks(&md, &[library(3)])[0];
+                assert_eq!(words(&page[0]), "Contents", "{what}");
+                let lines = entries(page);
+                let found: Vec<(&str, usize)> = lines
+                    .iter()
+                    .map(|line| (line.title.as_str(), line.page.map_or(0, |page| page.0)))
+                    .collect();
+                assert_eq!(found, *want, "{what}");
+            }
+            let md = asking(look, columns, "contents: none\n", LISTED);
+            let pages = marks(&md, &[library(3)]);
+            assert!(
+                pages.iter().flatten().all(|mark| words(mark) != "Contents"),
+                "{look} at {columns}: a page under none"
+            );
+        }
+    }
+}
+
+/// Phase 22's gate (3). The page stands after the title page and the abstract, nothing
+/// stands at the top of the text before the first chapter, and every page after it is
+/// the page it was, one further on.
+#[test]
+fn the_contents_page_stands_after_the_front_matter_and_moves_nothing() {
+    let text = long(9);
+    for look in CHAPTER_LOOKS {
+        for (title, front, at) in [
+            (TITLED, SUMMARY, 2),
+            (TITLED, "", 1),
+            ("", SUMMARY, 1),
+            ("", "", 0),
+        ] {
+            let what = format!("{look:?} {title:?} {front:?}");
+            let document = |contents: &str| {
+                format!(
+                    "---\n{title}{look}contents: {contents}\nbibliography: r.bib\n---\n\n{front}\
+                     {text} [@k0]\n\n# One [@k1][^n]\n\n{text}\n\n# Two\n\nBody.\n\n[^n]: A note.\n"
+                )
+            };
+            let assets = [library(3)];
+            let with = marks(&document("1"), &assets);
+            let without = marks(&document("none"), &assets);
+            let named: Vec<usize> = (0..with.len())
+                .filter(|&page| with[page].iter().any(|mark| words(mark) == "Contents"))
+                .collect();
+            assert_eq!(named, [at], "{what}: where the page stands");
+
+            let anchors = |contents: &str| -> Vec<usize> {
+                md_to_pdf_with_anchors(&document(contents), &assets)
+                    .unwrap()
+                    .anchors
+                    .iter()
+                    .map(|anchor| anchor.page)
+                    .collect()
+            };
+            let (before, after) = (anchors("none"), anchors("1"));
+            assert_eq!(before.len(), 2, "{what}: anchors");
+            let further: Vec<usize> = before.iter().map(|page| page + 1).collect();
+            assert_eq!(after, further, "{what}: anchors");
+
+            // `after` counts from 1 and `with` from 0, so `after[0]` is the page after
+            // the one the first chapter opens.
+            assert!(after[0] >= at + 4, "{what}: the text before is short");
+            assert!(after[1] > after[0] + 1, "{what}: the chapter is short");
+            for page in &with[at..after[0]] {
+                assert!(
+                    page.iter().all(|mark| mark.y >= TOP),
+                    "{what}: something at the top: {:?}",
+                    page[0]
+                );
+            }
+            assert!(
+                with[after[0]].iter().any(|mark| mark.y < TOP),
+                "{what}: no line at the top of the chapter"
+            );
+
+            assert_eq!(with.len(), without.len() + 1, "{what}: pages");
+            same_pages(
+                &above_the_foot(&with[at + 1..]),
+                &above_the_foot(&without[at..]),
+                &what,
+            );
+            for (index, page) in with.iter().enumerate().skip(at) {
+                let foot = words(page.last().unwrap());
+                assert_eq!(foot, (index + 1).to_string(), "{what}: the foot");
+            }
+        }
+    }
+}
+
+/// Phase 22's gate (4), a page that runs on. Every title begins behind the widest
+/// number, so the first nine stand as far in as the rest.
+#[test]
+fn fifty_chapters_run_on_to_a_second_contents_page() {
+    let text: String = (0..50)
+        .map(|n| format!("# Part{}\n\nBody.\n\n", char::from(b'a' + n % 26)))
+        .collect();
+    for look in CHAPTER_LOOKS {
+        let md = format!("---\n{look}headings: 1\ncontents: 1\n---\n\n{text}");
+        let anchors: Vec<usize> = md_to_pdf_with_anchors(&md, &[])
+            .unwrap()
+            .anchors
+            .iter()
+            .map(|anchor| anchor.page)
+            .collect();
+        assert_eq!((anchors.len(), anchors[0]), (50, 3), "{look:?}: two pages");
+
+        let pages = marks(&md, &[]);
+        let head = |page: &[Mark]| -> Vec<String> {
+            page.iter()
+                .filter(|mark| mark.y < TOP && mark.kind == Kind::Type)
+                .map(|mark| words(mark).to_string())
+                .collect()
+        };
+        assert!(head(&pages[0]).is_empty(), "{look:?}: the first page");
+        assert_eq!(head(&pages[1]), ["Contents"], "{look:?}: the second page");
+        assert!(head(&pages[2]).is_empty(), "{look:?}: the first chapter");
+        for (index, page) in pages[..2].iter().enumerate() {
+            let foot = words(page.last().unwrap());
+            assert_eq!(foot, (index + 1).to_string(), "{look:?}: the foot");
+        }
+
+        let lines: Vec<Entry> = pages[..2].iter().flat_map(|page| entries(page)).collect();
+        assert_eq!(lines.len(), 50, "{look:?}");
+        for (index, (line, anchor)) in lines.iter().zip(&anchors).enumerate() {
+            let (number, edge) = line.number.as_ref().expect("a number");
+            let (page, _, end) = line.page.expect("a page number");
+            assert_eq!(*number, (index + 1).to_string(), "{look:?}");
+            assert_eq!(page, *anchor, "{look:?}: {line:?}");
+            assert!(
+                near(*edge, LEFT) && near(line.left, 116.02) && near(end, RIGHT),
+                "{look:?}: {line:?}"
+            );
+        }
+    }
+}
+
+/// Phase 22's gate (4), titles of every length around one line. The page number never
+/// stands on a line alone and never touches the title, and a second line begins under
+/// the first.
+#[test]
+fn a_long_title_keeps_its_page_number_off_and_beside_it() {
+    let text: String = (1..40)
+        .map(|n| {
+            let more = "i".repeat(n);
+            let title = "word ".repeat(12);
+            format!("# {title}{more}\n\n## {title}{more}\n\n")
+        })
+        .collect();
+    for look in CHAPTER_LOOKS {
+        let md = format!("---\n{look}headings: 2\ncontents: 2\n---\n\n{text}");
+        let lines: Vec<Entry> = marks(&md, &[])
+            .iter()
+            .take_while(|page| page.iter().any(|mark| words(mark) == "Contents"))
+            .flat_map(|page| entries(page))
+            .collect();
+
+        // How many titles of each level take one line, and how many more.
+        let (mut fits, mut wraps) = ([0, 0], [0, 0]);
+        let mut over: Option<&Entry> = None;
+        for line in &lines {
+            let what = format!("{look:?}: {line:#?}");
+            assert!(!line.title.is_empty(), "a number alone, {what}");
+            if let Some(over) = over {
+                assert!(
+                    line.number.is_none() && near(line.left, over.left),
+                    "not under {over:#?}, {what}"
+                );
+            } else {
+                assert!(line.number.is_some(), "{what}");
+            }
+            let Some((_, at, end)) = line.page else {
+                over = over.or(Some(line));
+                continue;
+            };
+            assert!(near(end, RIGHT), "{what}");
+            assert!(at - line.right > 8.8 - 0.1, "too near, {what}");
+            let level = usize::from(!line.bold);
+            match over.take() {
+                Some(_) => wraps[level] += 1,
+                None => fits[level] += 1,
+            }
+        }
+        for level in [0, 1] {
+            assert_eq!(fits[level] + wraps[level], 39, "{look:?}: level {level}");
+            assert!(
+                fits[level] > 3 && wraps[level] > 3,
+                "{look:?}: {fits:?} fit and {wraps:?} wrap"
+            );
+        }
+    }
+}
+
+/// Phase 22's gate (4), what a title may hold. Its note and its citation are dropped,
+/// everything else stands as in the heading, and the text cites and notes as before.
+#[test]
+fn a_title_is_listed_without_its_notes_and_as_it_is_set() {
+    let text = "Before [@k0][^m].\n\n# A `code` *it* [@k1][^n]\n\nBody.\n\n\
+                ## Form $x$ and [a link](https://typst.app)\n\nBody.\n\n\
+                ## Pic ![a](a.svg) in\n\nBody.\n\n[^n]: Title note.\n\n[^m]: Text note.\n";
+    let picture = Asset {
+        path: "a.svg".into(),
+        bytes: br#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30"/></svg>"#.to_vec(),
+    };
+    let assets = [library(2), picture];
+    for look in CHAPTER_LOOKS {
+        let document = |contents: &str| {
+            format!("---\n{look}contents: {contents}\nbibliography: r.bib\n---\n\n{text}")
+        };
+        let with = marks(&document("2"), &assets);
+        let lines = entries(&with[0]);
+        let said: Vec<&str> = lines.iter().map(|line| line.title.as_str()).collect();
+        assert_eq!(
+            said,
+            ["A code it", "Form 𝑥 and a link", "Pic  in", "References"],
+            "{look:?}"
+        );
+
+        let the = |said: &str| &with[0][at(&with[0], said, look)];
+        let (code, slanted) = (the("code"), the("it"));
+        assert!(
+            near(code.size, 9.5) && !code.bold,
+            "{look:?}: the code: {code:?}"
+        );
+        assert!(
+            slanted.italic && slanted.bold,
+            "{look:?}: the italics: {slanted:?}"
+        );
+        let images: Vec<(f64, f64)> = with[0]
+            .iter()
+            .filter(|mark| mark.kind == Kind::Image)
+            .map(|mark| (mark.right - mark.left, mark.size))
+            .collect();
+        assert!(
+            images.len() == 1 && near(images[0].0, 30.0) && near(images[0].1, 22.5),
+            "{look:?}: the image: {images:?}"
+        );
+
+        let (links, _) = links(&document("2"), &assets);
+        assert_eq!(links[0].len(), lines.len(), "{look:?}: links");
+        same_pages(
+            &above_the_foot(&with[1..]),
+            &above_the_foot(&marks(&document("none"), &assets)),
+            look,
+        );
+    }
+}
+
+/// Phase 22's gate (5). No line of the page is a paragraph, so what sets paragraphs
+/// apart does not reach it.
+#[test]
+fn the_contents_page_is_the_same_under_both_values_of_paragraphs() {
+    let fifty = "# Part\n\nBody.\n\n".repeat(50);
+    let long = format!(
+        "# {}\n\n## {}\n\nBody.\n",
+        "word ".repeat(20),
+        "word ".repeat(20)
+    );
+    for look in [BOOK, NOVEL, THESIS] {
+        for columns in [1, 2] {
+            for headings in ["plain", "2"] {
+                for (name, text) in [
+                    ("the lines", LISTED),
+                    ("fifty chapters", &fifty),
+                    ("long titles", &long),
+                ] {
+                    let what = format!("{} at {columns}, headings {headings}, {name}", look.0);
+                    let keys = format!("headings: {headings}\ncontents: 3\nbibliography: r.bib\n");
+                    let text = format!("{text}\n\n# Last\n\nBody [@k2].\n");
+                    let [spaced, indented] = both_ways(look, columns, &keys, &text);
+                    let named = spaced[0].iter().any(|mark| words(mark) == "Contents");
+                    assert!(named, "{what}: no contents page");
+                    same_pages(&spaced, &indented, &what);
+                }
+            }
+        }
+    }
+}
+
+/// Phase 22's gate (6), the depths. Each lists that many levels.
+#[test]
+fn a_contents_page_goes_as_deep_as_it_is_asked() {
+    let text = "# One\n\n## Two\n\n### Three\n\n#### Four\n\n##### Five\n\n###### Six\n";
+    for look in ["book", "novel", "thesis"] {
+        for columns in [1, 2] {
+            for depth in 1..=6 {
+                let md = asking(look, columns, &format!("contents: {depth}\n"), text);
+                let lines = entries(&marks(&md, &[])[0]);
+                let said: Vec<&str> = lines.iter().map(|line| line.title.as_str()).collect();
+                let want = ["One", "Two", "Three", "Four", "Five", "Six"];
+                assert_eq!(said, want[..depth], "{look} at {columns}, {depth}");
+            }
+        }
+    }
 }

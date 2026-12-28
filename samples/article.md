@@ -16,8 +16,8 @@ it again, and the same text runs across the full width of the page instead.
 
 # What the frontmatter controls
 
-The block at the top of this file carries four of the twelve keys, and all
-twelve are optional. The title and the author become the block centred at the top of
+The block at the top of this file carries four of the thirteen keys, and all
+thirteen are optional. The title and the author become the block centred at the top of
 the first page. That block spans every column, whatever the column count is,
 because it is placed outside the column grid rather than inside the first
 column. An affiliation key sets directly beneath the authors there, and a date
@@ -38,14 +38,16 @@ is why the two display formulas further down carry a number each. Leave it out
 and you get plain, so nothing is numbered and the page reads as it did before
 the key existed. You decide whether; the look decides what a number looks like.
 
-The eight keys this file leaves out are affiliation, date, template, figures,
-headings, citations, paragraphs and bibliography. The document under samples/showcase names
-all twelve at once, and uses every construct the dialect carries besides — including being
-written across several files, which this one is not. The file beside this one,
+The nine keys this file leaves out are affiliation, date, template, figures,
+headings, contents, citations, paragraphs and bibliography. The document under samples/showcase
+names all of them but contents at once, and uses every construct the dialect carries besides —
+including being written across several files, which this one is not. Contents asks for a contents
+page, which only the looks for a document in chapters have: the book sample carries it, and here
+it would be an error. The file beside this one,
 samples/authors.md, is the short version: three authors and two labs, nothing
 else.
 
-A key outside those twelve is an error rather than a silent omission. So is a
+A key outside those thirteen is an error rather than a silent omission. So is a
 columns value of 3, a template name outside the five, and an equations, figures,
 citations or paragraphs name outside its own two. The tool names
 the key and the line, and exits with code 1, because a PDF that quietly

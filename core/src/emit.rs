@@ -27,7 +27,7 @@ use typst::syntax::{PathError, VirtualPath};
 use unicase::UniCase;
 
 use crate::diagram::{self, Diagram};
-use crate::frontmatter::{self, Author, Equations, Frontmatter, Listed};
+use crate::frontmatter::{self, Author, Contents, Equations, Frontmatter, Listed};
 use crate::math;
 use crate::sections::Sources;
 use crate::{BibliographyRef, Error, ImageRef, Location, Result};
@@ -3713,8 +3713,8 @@ fn align_name(align: &Alignment) -> &'static str {
     }
 }
 
-/// The two lines the emitter puts above every document, and the third a
-/// document with math gets.
+/// The two lines the emitter puts above every document, the third a document with
+/// math gets, and the last one a document that asked for a contents page gets.
 ///
 /// The math import is conditional because it is the only thing keeping the
 /// prelude out of every shipped golden file: a document that names no formula
@@ -3757,6 +3757,12 @@ fn align_name(align: &Alignment) -> &'static str {
 /// look maps `author-date` to one of Typst's bundled styles, so no style name
 /// reaches this file either. `paragraphs` crosses the same way, and how far a
 /// first line is set in is the look's.
+///
+/// `contents` is the author's question too and crosses as a call of its own,
+/// `#contents(depth: 2)`, directly under the `#show`, and only where it was asked. An
+/// argument stands on every call, and two of the looks have no such page to give: naming
+/// it there would ask them about something they do not have. So it joins the import as
+/// `diagram` does, last, and a document without it reads as it did before the key.
 fn header(
     front: &Frontmatter,
     math: bool,
@@ -3786,11 +3792,19 @@ fn header(
     if has_checklist {
         names.push("checklist");
     }
+    let contents = match front.contents {
+        Contents::None => String::new(),
+        depth => {
+            names.push("contents");
+            format!("#contents(depth: {})\n", depth.name())
+        }
+    };
     let exports = names.join(", ");
     format!(
         "#import \"{}\": {exports}\n\
          {prelude}\
-         #show: template.with(title: {}, author: {}, affiliation: {}, columns: {}, date: {}, equations: {}, figures: {}, headings: {}, citations: {}, paragraphs: {})\n",
+         #show: template.with(title: {}, author: {}, affiliation: {}, columns: {}, date: {}, equations: {}, figures: {}, headings: {}, citations: {}, paragraphs: {})\n\
+         {contents}",
         front.template.file(),
         typst_string_or_none(front.title.as_deref()),
         typst_authors_or_none(front.author.as_ref()),

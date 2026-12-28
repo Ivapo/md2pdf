@@ -7,6 +7,7 @@ template: book
 equations: numbered
 figures: sectioned
 headings: 2
+contents: 2
 bibliography: refs.bib
 ---
 

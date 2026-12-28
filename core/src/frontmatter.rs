@@ -1,11 +1,11 @@
 //! Parses the leading YAML frontmatter block.
 //!
-//! The schema is twelve keys, so this is a hand-written parser over a documented
+//! The schema is thirteen keys, so this is a hand-written parser over a documented
 //! YAML subset rather than a dependency. It follows the same policy the emitter
 //! applies to markdown: anything outside the subset is an error that names the
 //! offending key and its line, never a guess.
 //!
-//! Two of the twelve take a *list*, and the parser refusing an indented line is why
+//! Two of the thirteen take a *list*, and the parser refusing an indented line is why
 //! they take it inside one: a list is a `;`-separated value rather than YAML's
 //! own nesting.
 
@@ -74,6 +74,15 @@ impl Template {
             Template::Book => 1,
             Template::Novel => 1,
             Template::Thesis => 1,
+        }
+    }
+
+    /// Whether this look is for a document in chapters, and so has a contents page
+    /// to give. A look without one refuses the `contents` key.
+    pub fn in_chapters(self) -> bool {
+        match self {
+            Template::Article | Template::PressRelease => false,
+            Template::Book | Template::Novel | Template::Thesis => true,
         }
     }
 
@@ -299,6 +308,62 @@ impl Paragraphs {
     }
 }
 
+/// How deep a document's contents page lists its headings, or that it has none.
+///
+/// A name against a closed set, on `Headings`' shape and for its reason: the value is
+/// the deepest level listed. The author decides *whether* there is a page and *how
+/// deep* it goes; the look decides what a line of it looks like.
+///
+/// It is the one key that some looks cannot answer, because only a document in
+/// chapters has the page. So it crosses as a call the emitter writes when asked and not
+/// as an argument on every call, and [`parse`] refuses a depth under a look without it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Contents {
+    None,
+    Depth1,
+    Depth2,
+    Depth3,
+    Depth4,
+    Depth5,
+    Depth6,
+}
+
+impl Contents {
+    /// Every accepted name. The default sits first, as `Headings::ALL`'s does.
+    pub const ALL: [Contents; 7] = [
+        Contents::None,
+        Contents::Depth1,
+        Contents::Depth2,
+        Contents::Depth3,
+        Contents::Depth4,
+        Contents::Depth5,
+        Contents::Depth6,
+    ];
+
+    /// The name a document writes in the `contents` key. A depth is also the number
+    /// the emitter hands the look.
+    pub fn name(self) -> &'static str {
+        match self {
+            Contents::None => "none",
+            Contents::Depth1 => "1",
+            Contents::Depth2 => "2",
+            Contents::Depth3 => "3",
+            Contents::Depth4 => "4",
+            Contents::Depth5 => "5",
+            Contents::Depth6 => "6",
+        }
+    }
+
+    fn from_name(name: &str) -> Option<Self> {
+        Contents::ALL.into_iter().find(|c| c.name() == name)
+    }
+
+    /// The accepted names, for the error a name outside the set raises.
+    fn names() -> String {
+        Contents::ALL.map(Contents::name).join(" or ")
+    }
+}
+
 /// One author, and the affiliations they belong to.
 ///
 /// The markers ride the name because nothing else in a flat schema carries the
@@ -353,6 +418,8 @@ pub(crate) struct Frontmatter {
     pub citations: Citations,
     /// What parts two paragraphs, a gap or an indent.
     pub paragraphs: Paragraphs,
+    /// How deep the contents page lists the headings, or that there is none.
+    pub contents: Contents,
     /// The bibliography file this document names, with the line that named it.
     ///
     /// The only key that names a *file*, which is why it alone carries a line:
@@ -381,9 +448,10 @@ impl Default for Frontmatter {
     ///
     /// `equations` defaults to the name that numbers nothing, `figures` to the
     /// name that sections nothing, `headings` to the name that numbers no
-    /// heading, `citations` to the numeric marks Typst draws on its own, and
-    /// `paragraphs` to the gap every look sets, so a document written before any
-    /// of the five existed compiles to the same page it always did.
+    /// heading, `citations` to the numeric marks Typst draws on its own,
+    /// `paragraphs` to the gap every look sets, and `contents` to no page, so a
+    /// document written before any of the six existed compiles to the same page it
+    /// always did.
     fn default() -> Self {
         Self {
             title: None,
@@ -397,6 +465,7 @@ impl Default for Frontmatter {
             headings: Headings::Plain,
             citations: Citations::Numeric,
             paragraphs: Paragraphs::Spaced,
+            contents: Contents::None,
             bibliography: None,
         }
     }
@@ -414,6 +483,9 @@ pub(crate) fn parse(block: &str, first_line: usize) -> Result<Frontmatter> {
     // `columns` in the block. So the value waits here and resolves after the
     // loop, once both keys are known.
     let mut columns: Option<u8> = None;
+    // The same holds for `contents`, which only some looks can answer, so its line
+    // waits here for the refusal.
+    let mut contents_line = first_line;
 
     for (offset, raw) in block.lines().enumerate() {
         let line = first_line + offset;
@@ -545,6 +617,16 @@ pub(crate) fn parse(block: &str, first_line: usize) -> Result<Frontmatter> {
                 };
                 out.paragraphs = paragraphs;
             }
+            "contents" => {
+                let Some(contents) = Contents::from_name(value) else {
+                    return Err(problem(
+                        line,
+                        format!("key 'contents' takes {}, not '{value}'", Contents::names()),
+                    ));
+                };
+                contents_line = line;
+                out.contents = contents;
+            }
             // The one key that names a file. Its value takes the shape rule
             // every path in this dialect takes — a document and the files it
             // names travel as one folder — phrased for a key rather than for an
@@ -578,6 +660,22 @@ pub(crate) fn parse(block: &str, first_line: usize) -> Result<Frontmatter> {
     // convention, read once the whole block is, because `template` may sit
     // below `columns`.
     out.columns = columns.unwrap_or(out.template.columns());
+    // A depth under a look with no contents page would reach no page and say nothing.
+    if out.contents != Contents::None && !out.template.in_chapters() {
+        let looks: Vec<&str> = Template::ALL
+            .into_iter()
+            .filter(|look| look.in_chapters())
+            .map(Template::name)
+            .collect();
+        return Err(problem(
+            contents_line,
+            format!(
+                "key 'contents' needs template {}, not '{}'",
+                looks.join(" or "),
+                out.template.name()
+            ),
+        ));
+    }
     resolve_affiliations(&mut out)?;
     Ok(out)
 }
@@ -914,6 +1012,100 @@ mod tests {
                 );
             }
             other => panic!("expected a Frontmatter error, got {other:?}"),
+        }
+    }
+
+    /// Phase 22's gate (6), the values.
+    #[test]
+    fn every_contents_name_parses() {
+        for (name, contents) in [
+            ("none", Contents::None),
+            ("1", Contents::Depth1),
+            ("2", Contents::Depth2),
+            ("3", Contents::Depth3),
+            ("4", Contents::Depth4),
+            ("5", Contents::Depth5),
+            ("6", Contents::Depth6),
+        ] {
+            let out = parse(&format!("template: book\ncontents: {name}\n"), 2).unwrap();
+            assert_eq!(out.contents, contents);
+        }
+    }
+
+    /// A document that leaves the key out has no contents page.
+    #[test]
+    fn an_absent_contents_key_asks_for_no_page() {
+        for look in Template::ALL {
+            let out = parse(&format!("template: {}\n", look.name()), 2).unwrap();
+            assert_eq!(out.contents, Contents::None);
+        }
+    }
+
+    /// A name outside the set is refused at once and lists all seven, under a look
+    /// that has the page and under one that does not.
+    #[test]
+    fn a_contents_name_outside_the_set_lists_the_names_it_accepts() {
+        for look in ["book", "article"] {
+            for value in ["yes", "0", "7", "plain"] {
+                match parse(&format!("template: {look}\ncontents: {value}\n"), 2) {
+                    Err(Error::Frontmatter { location, problem }) => {
+                        assert_eq!(location.line, 3);
+                        assert_eq!(
+                            problem,
+                            format!(
+                                "key 'contents' takes none or 1 or 2 or 3 or 4 or 5 or 6, not '{value}'"
+                            )
+                        );
+                    }
+                    other => panic!("expected a Frontmatter error, got {other:?}"),
+                }
+            }
+        }
+    }
+
+    /// Phase 22's gate (6), the looks. A depth needs a look for a document in chapters.
+    /// The refusal stands at the key's own line, whether `template` is above it, below
+    /// it or not there, and `none` is accepted under every look.
+    #[test]
+    fn a_contents_depth_needs_a_look_for_a_document_in_chapters() {
+        for (block, line, look) in [
+            ("template: article\ncontents: 2\ntitle: A\n", 3, "article"),
+            ("contents: 2\ntitle: A\ntemplate: article\n", 2, "article"),
+            ("title: A\ncontents: 6\n", 3, "article"),
+            (
+                "template: press-release\ncontents: 1\ntitle: A\n",
+                3,
+                "press-release",
+            ),
+            (
+                "contents: 1\ntitle: A\ntemplate: press-release\n",
+                2,
+                "press-release",
+            ),
+        ] {
+            match parse(block, 2) {
+                Err(Error::Frontmatter { location, problem }) => {
+                    assert_eq!(location.line, line, "block was: {block}");
+                    assert_eq!(
+                        problem,
+                        format!(
+                            "key 'contents' needs template book or novel or thesis, not '{look}'"
+                        )
+                    );
+                }
+                other => panic!("expected a Frontmatter error for {block}, got {other:?}"),
+            }
+        }
+        for look in Template::ALL {
+            let name = look.name();
+            for block in [
+                format!("template: {name}\ncontents: none\n"),
+                format!("contents: none\ntemplate: {name}\n"),
+            ] {
+                assert_eq!(parse(&block, 2).unwrap().contents, Contents::None);
+            }
+            let above = parse(&format!("contents: 2\ntemplate: {name}\n"), 2);
+            assert_eq!(above.is_ok(), look.in_chapters(), "{name}");
         }
     }
 

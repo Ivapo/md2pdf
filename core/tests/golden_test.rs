@@ -1882,10 +1882,10 @@ fn a_template_name_outside_the_set_is_an_error_that_lists_the_names() {
 /// Every bundled look meets the call contract the emitter writes.
 ///
 /// `header` names all ten arguments on every call, and imports two of the
-/// four exported names on every document, the third on a document that opened
-/// an abstract and the fourth on one that opened a keywords block, so a look
-/// missing one would fail the compile with an error naming neither the document
-/// nor the key. Golden files pin emitter output only, so the templates' side of
+/// six names every look exports on every document, and each of the other four on a
+/// document that has what it draws: an abstract, a keywords block, a diagram, a task
+/// list. So a look missing one would fail the compile with an error naming neither the
+/// document nor the key. Golden files pin emitter output only, so the templates' side of
 /// the contract needs an artifact of its own.
 ///
 /// **`abstract` and `keywords` join the export needles rather than taking a test
@@ -1950,6 +1950,14 @@ fn a_template_name_outside_the_set_is_an_error_that_lists_the_names() {
 /// look reads, not a call that renders it, and no call is common to every way
 /// of drawing a tick. `mpdf-001` Phase 15 records that as a stated limit.
 ///
+/// **`contents` is the seventh name and is not in the list**, because that list is asked
+/// of every look, and only a look for a document in chapters has the page. It takes a
+/// check of its own beside it, both ways: the three have the definition, in
+/// `chapters.typ`, and the two others do not. `core/src/frontmatter.rs` refuses the key
+/// under those two, so a definition there would be one no document can reach. Whether a
+/// look *passes the name on* no needle can say, and
+/// `core/src/page_tests.rs:every_look_exports_every_name` compiles a page to ask it.
+///
 /// These needles join the contract test rather than taking one of their own,
 /// where a caption, a gutter and a listing's alignment each took one: those
 /// cross no argument at all, and this is a call-contract parameter, which is
@@ -1984,6 +1992,65 @@ fn every_bundled_template_meets_the_call_contract() {
         ] {
             assert!(source.contains(needle), "{file} does not carry `{needle}`");
         }
+        let in_chapters = ["book.typ", "novel.typ", "thesis.typ"].contains(&file);
+        assert_eq!(
+            source.contains("#let contents("),
+            in_chapters,
+            "{file}: whether it has a contents page"
+        );
+    }
+}
+
+// -- mpdf-001 Phase 22: the contents page ------------------------------------
+
+/// Gate (7). The call is a line of its own directly under the `#show`, and the name is
+/// the last one imported, in a document that has every other name and a formula.
+#[test]
+fn a_contents_page_is_a_call_under_the_show_and_the_last_import() {
+    for look in ["book", "novel", "thesis"] {
+        let md = format!(
+            "---\ncontents: 3\ntemplate: {look}\n---\n\n::: abstract\n\nA.\n\n:::\n\n\
+             ::: keywords\n\nk\n\n:::\n\n# H\n\n$x$\n\n- [x] done\n\n\
+             ```mermaid\nflowchart TB\n  A --> B\n```\n"
+        );
+        let source = md_to_typst(&md, &[]).unwrap();
+        let lines: Vec<&str> = source.lines().collect();
+        assert_eq!(
+            lines[0],
+            format!(
+                "#import \"{look}.typ\": template, divider, abstract, keywords, diagram, \
+                 checklist, contents"
+            )
+        );
+        assert!(lines[1].starts_with("#import \"math.typ\""), "{source}");
+        assert!(lines[2].starts_with("#show: template.with("), "{source}");
+        assert_eq!(lines[3], "#contents(depth: 3)");
+        assert_eq!(source.matches("#contents(").count(), 1, "{source}");
+    }
+}
+
+/// Gate (6), what crosses. Each depth is the author's own number, and `none` writes the
+/// source a document without the key gets, under every look.
+#[test]
+fn a_contents_depth_crosses_as_written_and_none_writes_nothing() {
+    let source = |look: &str, key: &str| {
+        md_to_typst(&format!("---\ntemplate: {look}\n{key}---\n\n# H\n"), &[]).unwrap()
+    };
+    for look in ["book", "novel", "thesis"] {
+        for depth in 1..=6 {
+            let found = source(look, &format!("contents: {depth}\n"));
+            assert_eq!(
+                found.lines().nth(2),
+                Some(format!("#contents(depth: {depth})").as_str()),
+                "{look}: {found}"
+            );
+        }
+    }
+    for look in ["article", "press-release", "book", "novel", "thesis"] {
+        let none = source(look, "contents: none\n");
+        assert_eq!(none, source(look, ""), "{look}");
+        // The two agree as well where both write the call, so that is asked apart.
+        assert!(!none.contains("contents"), "{look}: {none}");
     }
 }
 
