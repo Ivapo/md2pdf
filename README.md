@@ -275,6 +275,9 @@ escaped for you, so a `$5` that markdown does not read as a formula stays five d
 \  #  $  *  _  `  @  <  >  [  ]  ~  -  +  =  /
 ```
 
+A `;`, a `(` and a `.` before a letter are escaped too where they stand straight after bold,
+code, a link and the like, because Typst would read them as part of what comes before.
+
 Code reaches the PDF verbatim too, by a different route: its content travels as a string
 rather than as markup, so nothing inside a pair of backticks or a fence is escaped and
 nothing needs to be. ``` `` #5 $5 \ `x` `` ``` prints exactly those characters. A fence's

@@ -1,9 +1,10 @@
-//! What the looks for a document in chapters put on the page, read off the
-//! compiled frames rather than judged by eye: which page each part begins on,
-//! what stands at its head and its foot, and where each line sits.
+//! What stands on the page, read off the compiled frames rather than judged by
+//! eye. For the looks for a document in chapters: which page each part begins on,
+//! what stands at its head and its foot, and where each line sits. For every
+//! look: that text straight after a call reads as the author wrote it.
 //!
 //! **Here and not in `tests/`** because the public API returns only bytes. The
-//! exit gates of `mpdf-001` Phases 19 to 22 are written against this file, and each
+//! exit gates of `mpdf-001` Phases 19 to 23 are written against this file, and each
 //! test names the case it is: Phase 19's, where it names no phase.
 
 use super::*;
@@ -2162,4 +2163,598 @@ fn a_contents_page_goes_as_deep_as_it_is_asked() {
             }
         }
     }
+}
+
+// ---- Phase 23, text straight after a call ----
+
+/// The files these documents name: three books and a small square.
+fn beside() -> Vec<Asset> {
+    let square = r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20"/></svg>"#;
+    let picture = Asset {
+        path: "a.svg".into(),
+        bytes: square.into(),
+    };
+    vec![library(3), picture]
+}
+
+/// Everything text can stand straight after: what the author writes, the Typst it
+/// becomes, and the words it prints.
+const CALLS: [(&str, &str, &str); 18] = [
+    ("**two**", "#strong[two]", "two"),
+    ("*two*", "#emph[two]", "two"),
+    ("~~two~~", "#strike[two]", "two"),
+    ("`two`", r#"#raw("two")"#, "two"),
+    (
+        "[two](https://a.example)",
+        r#"#link("https://a.example")[two]"#,
+        "two",
+    ),
+    (
+        "<https://a.example>",
+        r#"#link("https://a.example")[https:\/\/a.example]"#,
+        "https://a.example",
+    ),
+    (
+        "<a@b.example>",
+        r#"#link("mailto:a@b.example")[a\@b.example]"#,
+        "a@b.example",
+    ),
+    IMAGE,
+    ("[@k1]", r#"#cite(label("k1"))"#, "[1]"),
+    (
+        "[+@k1]",
+        r#"#cite(label("k1"), form: "prose")"#,
+        "P. Holt [1]",
+    ),
+    ("[-@k1]", r#"#cite(label("k1"), form: "year")"#, "2000"),
+    (
+        "[@k1; @k2]",
+        r#"#cite(label("k1"))#cite(label("k2"))"#,
+        "[1], [2]",
+    ),
+    ("[](#fig:a)", "#ref(<fig:a>)", "Figure 1"),
+    ("[^n]", "#footnote(<fn-1>)", "1"),
+    ("***two***", "#emph[#strong[two]]", "two"),
+    ("[two](#fig:a)", r##"#link("#fig:a")[two]"##, "two"),
+    ("[two][r]", r#"#link("https://r.example")[two]"#, "two"),
+    (
+        "[![x](a.svg)](u)",
+        r#"#link("u")[#box(image("a.svg", alt: "x"))]"#,
+        "",
+    ),
+];
+
+const IMAGE: (&str, &str, &str) = ("![x](a.svg)", r#"#box(image("a.svg", alt: "x"))"#, "");
+
+/// Each call after a word, and the image once more where it opens its paragraph. There
+/// the walk holds it as one that may stand alone, and what follows makes it inline.
+fn every_call() -> Vec<(&'static str, (&'static str, &'static str, &'static str))> {
+    let mut calls: Vec<_> = CALLS.map(|call| ("One ", call)).into();
+    calls.push(("", IMAGE));
+    calls
+}
+
+/// Whether markdown reads a bracket straight after this as part of it, and makes a link
+/// of the two: a citation and a note.
+fn takes_a_bracket(form: &str) -> bool {
+    form.starts_with("[^")
+        || form.starts_with("[@")
+        || form.get(1..3).is_some_and(|c| c == "+@" || c == "-@")
+}
+
+/// A document with one paragraph under test, `text` and then *end.*, and everything a
+/// call in it may point at: a note cited before, a figure, a source and a link's
+/// address. A second note stands there where the text cites it, for the first time.
+fn sentence(text: &str) -> String {
+    let second = if text.contains("[^m]") {
+        "[^m]: M.\n\n"
+    } else {
+        ""
+    };
+    format!(
+        "---\nbibliography: r.bib\n---\n\nZero[^n].\n\n{text} end.\n\n![x](a.svg)\n\n\
+         : Cap. {{#fig:a}}\n\n[^n]: N.\n\n{second}[r]: https://r.example\n"
+    )
+}
+
+fn source(md: &str) -> String {
+    md_to_typst(md, &[]).unwrap()
+}
+
+/// The whole line that says `word`, left to right and what is raised on it too, as it
+/// stands on the page, or that there is no page.
+///
+/// Typst's own error becomes a value here, so that one run can name every document that
+/// fails and not the first.
+fn line_saying(md: &str, word: &str) -> String {
+    std::panic::catch_unwind(|| {
+        let pages = runs(md, &beside());
+        let says = |run: &&Line| run.text.contains(word);
+        let (page, y) = pages
+            .iter()
+            .find_map(|page| page.iter().find(says).map(|run| (page, run.y)))
+            .unwrap();
+        let mut line: Vec<&Line> = page.iter().filter(|run| (run.y - y).abs() < 7.0).collect();
+        line.sort_by(|a, b| a.x.total_cmp(&b.x));
+        let said: String = line.iter().map(|run| run.text.as_str()).collect();
+        said.replace('\u{a0}', " ").trim().to_string()
+    })
+    .unwrap_or_else(|_| "no PDF".to_string())
+}
+
+/// Fails with everything that is wrong, one to a line.
+fn none_of(wrong: &[String]) {
+    assert!(
+        wrong.is_empty(),
+        "{} wrong\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// Phase 23's gate (1). Every call, and after it each of the three characters Typst
+/// would read on into, however the author writes it.
+#[test]
+fn each_of_the_three_reads_as_written_after_every_call() {
+    // What the author writes, the Typst it becomes, and what it prints. In two of them
+    // the full stop and its letter are two events, and the names are fields that some
+    // call has.
+    let three = [
+        (";", r"\;", ";"),
+        (r"\;", r"\;", ";"),
+        ("&#59;", r"\;", ";"),
+        ("(note)", r"\(note)", "(note)"),
+        ("()", r"\()", "()"),
+        (r"\(note)", r"\(note)", "(note)"),
+        ("&#40;note)", r"\(note)", "(note)"),
+        (".md", r"\.md", ".md"),
+        (r"\.md", r"\.md", ".md"),
+        ("&#46;md", r"\.md", ".md"),
+        (".&#109;d", r"\.md", ".md"),
+        (".&eacute;t", r"\.ét", ".ét"),
+        (".中", r"\.中", ".中"),
+        (".℘", r"\.℘", ".℘"),
+        (".if", r"\.if", ".if"),
+        (".body", r"\.body", ".body"),
+        (".text", r"\.text", ".text"),
+        (".dest", r"\.dest", ".dest"),
+        (".target", r"\.target", ".target"),
+    ];
+    let (mut wrong, mut documents) = (Vec::new(), 0);
+    for (lead, (form, typst, words)) in every_call() {
+        for (after, escaped, read) in three {
+            if after.starts_with('(') && takes_a_bracket(form) {
+                continue;
+            }
+            documents += 1;
+            let md = sentence(&format!("{lead}{form}{after}"));
+            let source = source(&md);
+            if !source.contains(&format!("\n{lead}{typst}{escaped} end.\n")) {
+                wrong.push(format!("the source of {lead}{form}{after}: {source}"));
+            }
+            // Typst takes the space before a note away.
+            let lead = if form == "[^n]" { "One" } else { lead };
+            let line = line_saying(&md, "end");
+            if line != format!("{lead}{words}{read} end.") {
+                wrong.push(format!("the page of {lead}{form}{after}: {line}"));
+            }
+        }
+    }
+    none_of(&wrong);
+    assert_eq!(documents, 351);
+}
+
+/// Phase 23's gate (2). What was right before the phase is the same bytes after it: what
+/// else may follow a call, and the three after what is no call.
+///
+/// The Typst here is what the emitter wrote before the phase, and this test passes on
+/// that emitter. A `\` too many changes no word on a page, so only the source can tell.
+#[test]
+fn what_was_right_before_keeps_its_bytes() {
+    let mut wrong = Vec::new();
+    let mut check = |text: String, want: String| {
+        let source = source(&sentence(&text));
+        if !source.contains(&format!("\n{want} end.\n")) {
+            wrong.push(format!("{text:?} is not {want:?}: {source}"));
+        }
+    };
+
+    // What Typst is handed exactly as the author wrote it.
+    let same = [
+        "",
+        ".",
+        ". A",
+        ".\nA",
+        ".5",
+        ".5a",
+        "..",
+        "..a",
+        ".)",
+        ".\"q\"",
+        ".\u{301}",
+        " ;",
+        " (note)",
+        " .md",
+        "\n;",
+        "\n(note)",
+        "\n.md",
+        "\\\n;",
+        "\\\n(note)",
+        "\\\n.md",
+        "\u{a0}(note)",
+        ",(note)",
+        ");",
+        "\\](note)",
+        ",;",
+        ":.md",
+        "\\[",
+        ":",
+        ",",
+        "!",
+        "\"",
+        "'",
+        "\\~",
+        "{",
+        "\\*",
+        "\\_",
+        "\\\\",
+        "\\`",
+        "%",
+        "?",
+        "|",
+        "^",
+        "1",
+        "a",
+    ];
+    // What is escaped or translated, as it is anywhere else.
+    let translated = [
+        ("..&eacute;t", "..ét"),
+        (", a.&eacute;t", ", a.ét"),
+        ("._x", r".\_x"),
+        (".**x**", ".#strong[x]"),
+        (".`x`", r#".#raw("x")"#),
+        (".[x](u)", r#".#link("u")[x]"#),
+        ("[(note)](u)", r#"#link("u")[(note)]"#),
+        ("[.md](u)", r#"#link("u")[.md]"#),
+        ("-", r"\-"),
+        ("--", r"\-\-"),
+        ("$", r"\$"),
+        ("=", r"\="),
+        ("+", r"\+"),
+        ("/", r"\/"),
+        ("//", r"\/\/"),
+        ("@", r"\@"),
+        ("#", r"\#"),
+        ("&amp;", "&"),
+        ("&lt;", r"\<"),
+    ];
+    for (lead, (form, typst, _)) in every_call() {
+        for (after, want) in same.map(|same| (same, same)).into_iter().chain(translated) {
+            if after.starts_with('[') && takes_a_bracket(form) {
+                continue;
+            }
+            check(
+                format!("{lead}{form}{after}"),
+                format!("{lead}{typst}{want}"),
+            );
+        }
+    }
+
+    // A formula, an address with no brackets, a key in prose, a note cited for the first
+    // time, and text that ends as a call does, its bracket typed or an entity.
+    for (text, typst) in [
+        ("$x$", "$x$"),
+        ("https://a.example", r"https:\/\/a.example"),
+        ("@k1", r"\@k1"),
+        ("[^m]", "#footnote[M.]<fn-2>"),
+        (r"two\]", r"two\]"),
+        ("two&#93;", r"two\]"),
+        ("two)", "two)"),
+        ("two&#41;", "two)"),
+        (r"two\\\]", r"two\\\]"),
+        ("\"two&#34;)", "\"two\")"),
+    ] {
+        for (after, want) in [
+            (";", ";"),
+            (r"\;", ";"),
+            ("&#59;", ";"),
+            ("(note)", "(note)"),
+            (r"\(note)", "(note)"),
+            ("&#40;note)", "(note)"),
+            (".md", ".md"),
+            (r"\.md", ".md"),
+            ("&#46;md", ".md"),
+            (".&eacute;t", ".ét"),
+        ] {
+            if after == "(note)" && takes_a_bracket(text) {
+                continue;
+            }
+            check(format!("One {text}{after}"), format!("One {typst}{want}"));
+        }
+    }
+    none_of(&wrong);
+}
+
+/// The three as gate (3) and gate (5) write them: what the author writes, the Typst
+/// straight after a call, and what it prints. In the last the letter is a later event.
+const AFTER: [(&str, &str, &str); 4] = [
+    (";", r"\;", ";"),
+    ("(note)", r"\(note)", "(note)"),
+    (".body", r"\.body", ".body"),
+    (".&eacute;t", r"\.ét", ".ét"),
+];
+
+/// Phase 23's gate (3), the places. A call and what follows it, everywhere text can
+/// stand, each with what else its line holds before it and after it.
+#[test]
+fn text_after_a_call_reads_as_written_in_every_place() {
+    let places = [
+        ("a heading", "# A @", "A ", ""),
+        ("a head cell", "| @ | b |\n|---|---|\n| c | d |", "", "b"),
+        ("a cell", "| a | b |\n|---|---|\n| c | @ |", "c", ""),
+        ("a bullet", "- @", "•", ""),
+        ("a numbered item", "1. c\n2. @", "2.", ""),
+        ("a loose item", "- c\n\n- @", "•", ""),
+        ("a task", "- [x] c\n- [ ] @", "", ""),
+        ("a quote", "> @", "", ""),
+        ("a note", "c[^q]\n\n[^q]: @", "1", ""),
+        ("an image's caption", "![x](a.svg)\n\n: @", "Figure 1. ", ""),
+        (
+            "a table's caption",
+            "| a |\n|---|\n| b |\n\n: @",
+            "Table 1. ",
+            "",
+        ),
+        (
+            "a group's caption",
+            ":::\n\n![x](a.svg)\n\n![x](a.svg)\n\n: @\n\n:::",
+            "Figure 1. ",
+            "",
+        ),
+        (
+            "a caption with a name",
+            "![x](a.svg)\n\n: @ {#fig:b}",
+            "Figure 1. ",
+            "",
+        ),
+        ("a link's text", "[@](https://a.example)", "", ""),
+        ("the abstract", "::: abstract\n\n@\n\n:::\n\nT.", "", ""),
+        ("slanted text", "*c @*", "c ", ""),
+        ("bold text", "**@**", "", ""),
+        ("struck text", "~~@~~", "", ""),
+    ];
+    let mut wrong = Vec::new();
+    for (place, shape, left, right) in places {
+        let (form, typst) = if place == "bold text" {
+            ("*two*", "#emph[two]")
+        } else {
+            ("**two**", "#strong[two]")
+        };
+        for (after, escaped, read) in AFTER {
+            let md = format!("{}\n", shape.replace('@', &format!("{form}{after} end")));
+            let source = source(&md);
+            if !source.contains(&format!("{typst}{escaped} end")) {
+                wrong.push(format!("the source of {place}, {after}: {source}"));
+            }
+            let line = line_saying(&md, "end");
+            if line != format!("{left}two{read} end{right}") {
+                wrong.push(format!("the page of {place}, {after}: {line}"));
+            }
+        }
+    }
+    none_of(&wrong);
+}
+
+/// Phase 23's gate (3), the starts. A place with a buffer of its own begins with nothing
+/// before it, although a call ended what came before the place.
+///
+/// The source alone, for the reason [`what_was_right_before_keeps_its_bytes`] gives.
+#[test]
+fn the_start_of_a_buffer_is_never_straight_after_a_call() {
+    let places = [
+        ("| **c** | @ |\n|---|---|\n| a | b |", "[#strong[c]], [@]"),
+        ("| a | b |\n|---|---|\n| **c** | @ |", "[#strong[c]], [@]"),
+        (
+            "| a | **c** |\n|---|---|\n| @ | b |",
+            "[#strong[c]]),\n  [@], [b],",
+        ),
+        (
+            "| a | b |\n|---|---|\n| a | **c** |\n| @ | b |",
+            "[#strong[c]],\n  [@], [b],",
+        ),
+        ("- **c**\n- @", "- #strong[c]\n- @\n"),
+        ("- **c**\n\n- @", "- #strong[c]\n\n- @\n"),
+        ("1. **c**\n2. @", "1. #strong[c]\n2. @\n"),
+        ("- [x] **c**\n- [ ] @", "body: [\n  @\n]"),
+        ("- **c**\n  - @", "- #strong[c]\n  - @\n"),
+        ("**c**\n\n> @", "[\n  @\n]"),
+        ("**c**[^q]\n\n[^q]: @", "#strong[c]#footnote[@]"),
+        ("| a |\n|---|\n| **c** |\n\n: @", "caption: [@]"),
+        ("**c**[@](u)", r#"#strong[c]#link("u")[@]"#),
+        ("**c**_@_", "#strong[c]#emph[@]"),
+        ("**c**~~@~~", "#strong[c]#strike[@]"),
+    ];
+    let (mut wrong, mut documents) = (Vec::new(), 0);
+    for (shape, typst) in places {
+        for (after, _, read) in AFTER {
+            documents += 1;
+            let source = source(&format!("{}\n", shape.replace('@', after)));
+            if !source.contains(&typst.replace('@', read)) {
+                wrong.push(format!("{shape:?}, {after}: {source}"));
+            }
+        }
+    }
+    none_of(&wrong);
+    assert_eq!(documents, 60);
+}
+
+/// Phase 23's gate (4), a caption that ends in a name. The group is stripped from the
+/// buffer as its own escaped form, so what stands before it may not change it.
+#[test]
+fn a_caption_keeps_its_name_and_its_words_after_a_call() {
+    let mut wrong = Vec::new();
+    for (caption, name, typst, read) in [
+        ("**two**{#fig.b}", "fig.b", "#strong[two]", "two"),
+        ("**two**. {#fig:b}", "fig:b", "#strong[two].", "two."),
+        ("**two**.{#fig:b}", "fig:b", "#strong[two].", "two."),
+        ("**two**; {#fig:b}", "fig:b", r"#strong[two]\;", "two;"),
+        (
+            "**two**(note){#fig:b}",
+            "fig:b",
+            r"#strong[two]\(note)",
+            "two(note)",
+        ),
+        ("**two**.md{#fig:b}", "fig:b", r"#strong[two]\.md", "two.md"),
+        (
+            "**two**.&eacute;{#fig:b}",
+            "fig:b",
+            r"#strong[two]\.é",
+            "two.é",
+        ),
+    ] {
+        let md = format!("![x](a.svg)\n\n: A {caption}\n\nSee [](#{name}) too.\n");
+        let source = source(&md);
+        if !source.contains(&format!("caption: [A {typst}]) <{name}>\n")) {
+            wrong.push(format!("the source of {caption}: {source}"));
+        }
+        for (word, want) in [
+            ("two", format!("Figure 1. A {read}")),
+            ("See", "See Figure 1 too.".to_string()),
+        ] {
+            let line = line_saying(&md, word);
+            if line != want {
+                wrong.push(format!("the page of {caption}: {line}"));
+            }
+        }
+    }
+    none_of(&wrong);
+}
+
+/// Phase 23's gate (4), the rest: where a call and the text around it meet and the rule
+/// has to stop, and the two places that never see it, code and keywords.
+#[test]
+fn the_seams_between_a_call_and_the_text_around_it() {
+    let mut wrong = Vec::new();
+    for (text, typst, read) in [
+        // A full stop that ends a piece, and then no text: no `\`, or one too late.
+        (
+            "[x **two**.](u)word",
+            r#"#link("u")[x #strong[two].]word"#,
+            "x two.word",
+        ),
+        ("**two**.*word*", "#strong[two].#emph[word]", "two.word"),
+        (
+            "**two**.![x](a.svg)word",
+            r#"#strong[two].#box(image("a.svg", alt: "x"))word"#,
+            "two.word",
+        ),
+        ("**two**.$x$word", "#strong[two].$x$word", "two.𝑥word"),
+        (
+            "**two**.[^m]word",
+            "#strong[two].#footnote[M.]<fn-2>word",
+            "two.2word",
+        ),
+        // One `\`, and what comes after it is text again.
+        (
+            "**two**.&eacute;.word; (a)",
+            r"#strong[two]\.é.word; (a)",
+            "two.é.word; (a)",
+        ),
+        // Bytes that look like the end of a call, and are what the code says.
+        ("`a](b);c.d`", r#"#raw("a](b);c.d")"#, "a](b);c.d"),
+        // The `;` between two citations, which used to be lost and leave one group.
+        (
+            "[@k1];[@k2]",
+            r#"#cite(label("k1"))\;#cite(label("k2"))"#,
+            "[1];[2]",
+        ),
+    ] {
+        let md = sentence(text);
+        let source = source(&md);
+        if !source.contains(&format!("\n{typst} end.\n")) {
+            wrong.push(format!("the source of {text}: {source}"));
+        }
+        let line = line_saying(&md, "end");
+        if line != format!("{read} end.") {
+            wrong.push(format!("the page of {text}: {line}"));
+        }
+    }
+    none_of(&wrong);
+
+    let listed = |terms: &str| format!("::: keywords\n\n{terms}\n\n:::\n\nT.\n");
+    let source = source(&listed("alpha; beta (note); .md; (x)"));
+    let terms = "#keywords(([alpha], [beta (note)], [.md], [(x)]))\n";
+    assert!(source.contains(terms), "{source}");
+    let refused = md_to_typst(&listed("**two**; beta"), &[]).unwrap_err();
+    assert!(
+        refused.to_string().contains("emphasis inside keywords"),
+        "{refused}"
+    );
+}
+
+/// Phase 23's gate (5). A title in all five looks, in each place a look sets it: the
+/// heading, and in a document in chapters the contents page and the line at the top of a
+/// later page. **Each is asked for by itself**, because a count of all three would pass
+/// with one of them missing and another there twice.
+#[test]
+fn a_title_reads_as_written_in_every_place_it_is_set() {
+    let mut wrong = Vec::new();
+    for look in frontmatter::Template::ALL {
+        let name = look.name();
+        let contents = if look.in_chapters() {
+            "contents: 1\n"
+        } else {
+            ""
+        };
+        for (after, escaped, read) in AFTER {
+            let md = format!(
+                "---\ntemplate: {name}\nheadings: 1\n{contents}---\n\n\
+                 # A **two**{after} `b`{after} end\n\n{}\n",
+                long(14)
+            );
+            let source = source(&md);
+            let heading = format!("\n= A #strong[two]{escaped} #raw(\"b\"){escaped} end\n");
+            if !source.contains(&heading) {
+                wrong.push(format!("the source in {name}, {after}: {source}"));
+            }
+
+            let title = format!("A two{read} b{read} end");
+            let set = std::panic::catch_unwind(|| title_places(&md, name, look.in_chapters()));
+            let want = if look.in_chapters() {
+                let top = chapter_head(name, "Chapter 1", &title);
+                [vec![title.clone()], vec![title], vec![top]]
+            } else {
+                [vec![format!("1{title}")], vec![], vec![]]
+            };
+            match set {
+                Ok(set) if set == want => {}
+                Ok(set) => wrong.push(format!("{name}, {after}: {set:?}")),
+                Err(_) => wrong.push(format!("{name}, {after}: no PDF")),
+            }
+        }
+    }
+    none_of(&wrong);
+}
+
+/// Where a document of one heading and nothing else but text sets that heading's title:
+/// the heading, the contents page, and the head of the page after the one it opens.
+fn title_places(md: &str, look: &str, in_chapters: bool) -> [Vec<String>; 3] {
+    let plain = |text: &str| text.replace('\u{a0}', " ").trim().to_string();
+    let pages = pages(md, &[]);
+    // The text is one sentence over and over, and no line of it says *two*.
+    let heading = |page: &[Line]| {
+        let lines = page.iter().filter(|line| line.y >= TOP || !in_chapters);
+        let titled = lines.filter(|line| line.text.contains("two"));
+        titled.map(|line| plain(&line.text)).collect()
+    };
+    if !in_chapters {
+        return [heading(&pages[0]), vec![], vec![]];
+    }
+    assert_eq!(first(&pages[0]), "Contents", "{look}: the contents page");
+    let listed = entries(&marks(md, &[])[0]);
+    [
+        heading(&pages[1]),
+        listed.iter().map(|line| plain(&line.title)).collect(),
+        head(&pages[2]).into_iter().map(plain).collect(),
+    ]
 }

@@ -23,7 +23,7 @@ use std::ops::Range;
 use pulldown_cmark::{
     Alignment, BrokenLink, CodeBlockKind, CowStr, Event, LinkType, Options, Parser, Tag, TagEnd,
 };
-use typst::syntax::{PathError, VirtualPath};
+use typst::syntax::{PathError, VirtualPath, is_id_start};
 use unicase::UniCase;
 
 use crate::diagram::{self, Diagram};
@@ -150,10 +150,13 @@ struct AltCapture {
 /// walk's other arms, which rests on a property of the whole file: every write
 /// into a `bufs` frame is an append, except the truncates that spend a record —
 /// the splice below is one, and it updates this record in the same breath — and
-/// one insert, the label an equation's name writes. That insert is a narrower
+/// two inserts. One is the label an equation's name writes. It is a narrower
 /// exception than it looks: it lands at the end of a *live* [`Equation`] record,
 /// so by liveness nothing but separator newlines stands after it in that frame,
-/// and no offset read afterwards points past it.
+/// and no offset read afterwards points past it. The other is the `\` that
+/// [`escape_after`] puts before a full stop already written. That stop is the
+/// last byte of the buffer, and prose no record covers, so nothing points past
+/// it either.
 struct Figure {
     /// How deep the buffer stack was when the call was written.
     depth: usize,
@@ -361,8 +364,9 @@ struct Abstract {
 ///
 /// **The terms cross as content and nothing here escapes them.** The walk has
 /// already run `escape_into` over the region by the time the closer sees it,
-/// and `;` is not in [`SPECIAL`], so the separator is a character the escape
-/// pass never touches and the split is safe under the plain-text rule.
+/// and `;` is not in [`SPECIAL`]. The one `;` that does get a `\` stands
+/// straight after a call, and every call is refused in here, so the separator
+/// is never escaped and the split is safe under the plain-text rule.
 struct Keywords {
     /// The line the opener sits on, which every refusal over it names.
     line: usize,
@@ -590,6 +594,30 @@ struct Walk {
     /// keeps every shipped golden file two lines long. The walk finishes before
     /// the header is written, so the answer is known in time.
     math: bool,
+    /// What the last event left at the end of the buffer, for the text that may
+    /// come next.
+    tail: Tail,
+}
+
+/// What the last event left at the end of the buffer.
+///
+/// Typst goes on reading a call past its last bracket. There a `;` ends the
+/// call and is lost, a `(` opens more arguments, and a `.` before a letter asks
+/// for a field, so [`escape_after`] escapes the three in that one place.
+///
+/// **It is carried from one event to the next and never read off the buffer.**
+/// A `]` could be told, because the author's own is always `\]`. A `)` cannot:
+/// `#raw("x")` and an author's `"x")` end alike.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum Tail {
+    /// Nothing that Typst reads on from.
+    #[default]
+    Plain,
+    /// A call.
+    Call,
+    /// A call and one full stop, where the piece of text ended. Whether the stop
+    /// needs its `\` depends on a letter that is a later event.
+    Stop,
 }
 
 impl Walk {
@@ -624,6 +652,7 @@ impl Walk {
             para: None,
             para_end: None,
             math: false,
+            tail: Tail::Plain,
         }
     }
 
@@ -1232,6 +1261,7 @@ fn step(
         para,
         para_end,
         math,
+        tail,
     } = walk;
 
     // A definition's region is not part of the document's flow: its content
@@ -1296,12 +1326,22 @@ fn step(
         return Ok(());
     }
 
+    // What stands before this event, taken out so that no arm below can leave it
+    // standing for the next one. Neither return above needs to clear it: each
+    // region begins with an event that came through here and did.
+    let mut before = std::mem::take(tail);
+
     // Which form an image takes is known one event late, so the finished
     // call waits here until the next event settles it.
     if let Some((call, opened)) = pending.take() {
         let standalone = opened && matches!(&event, Event::End(TagEnd::Paragraph));
         let start = top(bufs).len();
         write_image(bufs, &call, standalone);
+        // The inline form is a call, and it stands before the event in hand
+        // rather than before the next one.
+        if !standalone {
+            before = Tail::Call;
+        }
         // Only the standalone form is a candidate for a caption. A figure is a
         // block that floats, and an image inside a clause is not one, so the
         // inline form records nothing — and, by writing where a record would
@@ -1370,6 +1410,26 @@ fn step(
             location: Location::at(lines.line_of(range.start)),
         });
     }
+
+    // What this event leaves for the next one, in one place and above the
+    // dispatch, because the citation arm returns early. A citation and a
+    // cross-reference are links to the parser, so the link's end covers both.
+    // The text arm is the one that says more, and it overwrites this.
+    *tail = match (&event, &mode) {
+        (
+            Event::End(TagEnd::Emphasis | TagEnd::Strong | TagEnd::Strikethrough | TagEnd::Link)
+            | Event::Code(_),
+            _,
+        ) => Tail::Call,
+        // Only a note cited before. The first reference ends in the label the
+        // emitter writes there, and a label ends the call.
+        (Event::FootnoteReference(label), Mode::Document(notes))
+            if notes.numbers.contains_key(&label_of(label)) =>
+        {
+            Tail::Call
+        }
+        _ => Tail::Plain,
+    };
 
     match event {
         Event::Start(Tag::MetadataBlock(_)) => *in_metadata = true,
@@ -1912,7 +1972,7 @@ fn step(
                     if let Some(open) = caption.as_mut() {
                         open.text.push_str(&text);
                     }
-                    escape_into(top(bufs), &text);
+                    *tail = escape_after(top(bufs), &text, before);
                 }
             }
         }
@@ -2708,9 +2768,10 @@ fn caption_words(names: &mut Names, caption: &Caption, content: &str) -> Result<
 
     // The group leaves the caption, and that is not a substring removal of what
     // the author typed. It is stripped from the buffer as its own escaped form,
-    // which is exact: `escape_into`'s one positional rule looks back no further
-    // than the last newline, and the group opens with `{`, so no character
-    // inside it escapes differently in place than it does alone.
+    // which is exact. Of the two positional rules, `escape_into`'s looks back no
+    // further than the last newline, and `escape_after`'s asks only what a piece
+    // begins with. The group opens with `{`, so no character inside it escapes
+    // differently in place than it does alone.
     let content = match named {
         Some((group, _)) => {
             let mut escaped = String::new();
@@ -3923,6 +3984,9 @@ fn typst_string(value: &str) -> String {
 /// newline opens a Typst enumeration, so it is escaped there and left alone
 /// everywhere else. That case is reachable, because CommonMark does not let an
 /// ordered list whose start number is not `1` interrupt a paragraph.
+///
+/// The other rule that depends on position is [`escape_after`]'s, which wraps
+/// this one: what Typst reads straight after a call.
 fn escape_into(out: &mut String, text: &str) {
     for ch in text.chars() {
         if SPECIAL.contains(&ch) {
@@ -3933,6 +3997,37 @@ fn escape_into(out: &mut String, text: &str) {
         } else {
             out.push(ch);
         }
+    }
+}
+
+/// Append `text` as [`escape_into`] does, after what `before` says stands there,
+/// and say what it leaves in turn.
+///
+/// Straight after a call a `;` and a `(` get a `\`, and so does a `.` where the
+/// next character can begin a Typst name, by Typst's own test. `_` can begin one
+/// too and is left out: it reaches the source as `\_`, which ends the call.
+///
+/// **The next character may be in the next event**, as in `**two**.&eacute;t`.
+/// The stop is written as it is then, and the `\` goes in before it when the
+/// letter arrives. The stop is the buffer's last byte at that point.
+fn escape_after(out: &mut String, text: &str, before: Tail) -> Tail {
+    let begins_name = |ch: Option<char>| ch.is_some_and(|ch| ch != '_' && is_id_start(ch));
+    let mut chars = text.chars();
+    let (first, second) = (chars.next(), chars.next());
+    match (before, first) {
+        // The parser sends no empty piece. One would change nothing.
+        (_, None) => return before,
+        (Tail::Call, Some(';' | '(')) => out.push('\\'),
+        (Tail::Call, Some('.')) if begins_name(second) => out.push('\\'),
+        (Tail::Stop, first) if begins_name(first) => out.insert(out.len() - 1, '\\'),
+        _ => {}
+    }
+    escape_into(out, text);
+
+    if before == Tail::Call && text == "." {
+        Tail::Stop
+    } else {
+        Tail::Plain
     }
 }
 
