@@ -2,6 +2,54 @@
 
 Append-only. One heading per round, newest first.
 
+### Round 2 — Phase 23 only — 2026-12-28 — the same generalist, resumed with the author's changelog — **READY (converged)**
+
+Verdict: `READY`, zero blocking and nothing new. Phase 23's `reviewed` is set to 2026-12-28. The reviewer ran the
+three wrong fixes that had passed round 1 again: each now fails, in the case the table names and in no other.
+
+### Round 1 — Phase 23 only — 2026-12-28 — one fresh generalist with repo access — **NOT READY**
+
+Round 0: the phase produces the observable. A `;` the author wrote is lost from the PDF today with no error, and
+`**two**(note)` gives no PDF at all. It is the right thing to build because §2 promises that body text arrives as it was
+written, and here it does not. Only whether it can be built as written was under review.
+
+**Before the round** the author compared the draft with the code and changed it:
+- An image's call is written one event late, by the event after it, and the draft listed the image among the events that leave a
+  call. It has a bullet of its own now, and so have the two early returns of `step`, which leave the state alone.
+- The parser sends no empty piece of text: none in 78,836 random documents, and its own `append_text` refuses one. The phase says so.
+- The places where a buffer starts were not named. They are fifteen now, and the source alone is compared there.
+- Three more links in case (1): with words to a name, by reference, and round an image.
+- The close-out promised a line in release notes that nothing here would hold. It is out.
+- **A wrong fix that passed every case**: any full stop at the end of a piece taken for one straight after a call. Two rows of
+  case (2) catch it.
+
+**Measured by the author**, on a copy of `30399dd` with the phase's rule:
+- **Typst's own parser asked about 78,836 random documents**, of the calls, the three characters and their entities in
+  thirty shapes. In none does it read on past a call, and none of the escapes is idle but the old one of `1.`, which is as today.
+  The other faults it found are older than the phase, below.
+- The library tests. With the draft's 275 documents: 45 and 47 seconds without the new tests, 53 and 56 with them. With the
+  final 351, on a freer machine: 28 without and 30 with. Two later runs with them took 60 and 68, while other work had the load at 17
+  and more, and say nothing. Nothing has to be joined.
+
+Blocking, accepted:
+- **B1**: an image that opens its paragraph was in no case. The walk holds it as one that may stand alone, and text after it makes
+  it inline. A build that counts the image as a call only where it does not open its paragraph passed all the new tests and all
+  237 golden ones, and `![x](a.svg); text` lost its `;`. Case (1) has it now, 351 documents in all, and the table names the wrong fix.
+
+Non-blocking, all four accepted:
+- N1: a formula or a first note that leaves the state as it was passed too, and `**two**.$x$word` did not compile. Case (4)
+  has both.
+- N2: the count of 60 did not follow from the places named: the first cell of a row is two of them.
+- N3: a note's walk starts new, and not after an event that clears the state.
+- N4: the plain `(note)` after a first note is a link to markdown, in case (2) as in case (1).
+
+The phase is one plan-mode pass. Nothing was rejected. The reviewer found no other place that writes the author's words after a
+call, and every sentence the close-out quotes.
+
+**Two faults the random documents found, both older than this phase and in none**: `[<https://a.example>](https://b.example)`,
+an address in angle brackets inside a link, panics in the link's end arm, because the inner link takes the outer one's
+record; and a caption that ends in a hard break before its `{#name}` writes `[\]`, which does not compile.
+
 ### Implementation note — Phase 22 — 2026-12-28 — the gate held, and every prediction with it
 
 **The gate.** Cases (1) to (5) are eight tests in `core/src/page_tests.rs`: one for each of (1), (2), (3) and (5),

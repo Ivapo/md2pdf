@@ -119,7 +119,7 @@ phases:
     cut: null
     by: null
   - name: "Phase 23 — text straight after bold, code, a link and the like"
-    reviewed: null
+    reviewed: 2026-12-28
     shipped: null
     cut: null
     by: null
@@ -4398,14 +4398,25 @@ third way** was looked at, joining the parser's text pieces before the walk with
 **How a call is told from text (decision, recorded).** By the event and **never by the bytes in
 the buffer**. A `]` can be told, because the author's own is always `\]`. A `)` cannot:
 `#raw("x")` and the author's `"x")` end alike. So the walk carries what the last event left:
-nothing, a call, or a call and one full stop with the piece cut there. Every event sets it anew.
+nothing, a call, or a call and one full stop with the piece cut there.
 
-- **Scope: the state**, on `core/src/emit.rs:Walk`, set in `core/src/emit.rs:step` before the
-  event is dispatched, because the citation arm returns early. These leave a call: the end of an
-  emphasis, a strong emphasis, a strikethrough or a link; a code span; an image written in its
-  inline form; and a footnote reference whose label has a number already. A citation and a
-  cross-reference are links to the parser, so the link's end covers them. **Everything else
-  clears it**: a formula, a line break, the start of any construct, a first footnote reference.
+- **Scope: the state**, on `core/src/emit.rs:Walk`. `core/src/emit.rs:step` sets it anew in one
+  place, for every event that gets there: below its two early returns and the image that waits,
+  and above the dispatch, because the citation arm returns early. What the last event left is
+  taken out first, and the text arm is handed that. These leave a call: the end of an emphasis, a
+  strong emphasis, a strikethrough or a link; a code span; and a footnote reference whose label
+  has a number already. A citation and a cross-reference are links to the parser, so the link's
+  end covers them. **Everything else clears it**: a formula, a line break, the start of any
+  construct, a first footnote reference.
+- **Scope: an image is a call one event late.** Its call is not written at its own end. It waits
+  in `Walk.pending`, and the next event writes it, at the top of `step`, as the standalone form or
+  the inline one. When that block writes the inline form, what the last event left becomes *a
+  call*, **for the event in hand and not for the one after it**: a text sees the call, and any
+  other event sets the state as it always does. The standalone form leaves nothing.
+- **Scope: the two early returns leave the state alone**: a note definition being skipped, and the
+  alt text of an image. No old state gets through either. Each begins with an event that does
+  reach the state and clears it, the start of the definition and the start of the image, and
+  nothing up to its end writes a call.
 - **Scope: the text arm.** Only the last branch of the `Event::Text` arm asks, the one that
   writes prose. The other caller of `core/src/emit.rs:escape_into` there, the caption marker,
   opens its paragraph, so no call can stand before it. `escape_into` itself does not change.
@@ -4413,11 +4424,12 @@ nothing, a call, or a call and one full stop with the piece cut there. Every eve
   *é* are two events. The full stop is written as it is, and when the next event is text that
   begins with such a letter, the `\` is put in before it. It is the last byte of the buffer
   then, so no offset the walk holds points past it. This is the file's second insert, beside the
-  label of an equation.
+  label of an equation. The parser sends no empty piece of text; one would leave the state as it is.
 
 **What the rule sees at the start of a buffer.** List items, quotes, cells, captions and link
-text have buffers of their own, and a note's text has a walk of its own. Each begins after an
-event that clears the state, so `**two**[(note)](url)` writes `[(note)]` as today. After a link
+text have buffers of their own, and each begins after an event that clears the state. A note's
+text has a walk of its own, which `core/src/emit.rs:collect_definitions` makes new, so there the
+state starts as *nothing*. So `**two**[(note)](url)` writes `[(note)]` as today. After a link
 closes, the state is *a call* again, for the text in the buffer around it. Both walks go through
 `step`, so a note's text needs nothing extra.
 
@@ -4453,26 +4465,29 @@ one, and the `;` between two terms is never escaped.
   (1) **Every call with every one of the three.** The calls: `**two**`, `*two*`, `~~two~~`,
   `` `two` ``, `[two](https://a.example)`, `<https://a.example>`, `<a@b.example>`,
   `![x](a.svg)`, `[@k1]`, `[+@k1]`, `[-@k1]`, `[@k1; @k2]`, `[](#fig:a)`, `[^n]` cited before,
-  and `***two***`. After each:
+  `***two***`, and three more links: `[two](#fig:a)`, `[two][r]` and `[![x](a.svg)](u)`. And the
+  image once more **where it opens its paragraph**, with nothing before it: there the walk holds it
+  as one that may still stand alone, and the text after it is what makes it inline. After each:
   - `;`, `\;`, `&#59;`;
   - `(note)`, `()`, `\(note)`, `&#40;note)`, the first two not after a citation or a note, where
     markdown reads a link;
   - `.md`, `\.md`, `&#46;md`, `.&#109;d`, `.&eacute;t`, `.中`, `.℘`, `.if`, `.body`, `.text`,
     `.dest`, `.target`.
 
-  That is 275 documents. `One **two**; end.` reads *One two; end.*, and so for each. A failure
+  That is 351 documents. `One **two**; end.` reads *One two; end.*, and so for each. A failure
   names every pair that is wrong and not the first.
 
   (2) **What is right today, byte for byte.** The source is the literal one that stands in the
   test, taken from the build before this phase.
   - After each call of (1): nothing; `.`; a full stop and a space, a line break, `.5`, `.5a`,
-    `..`, `..a`, `._x`, `.)`, `."q"`, a combining accent, bold, code, a link; `[(note)](u)` and
-    `[.md](u)`, but not after a citation or a note; the three after a space, at the start of the
-    next source line, after a hard break, and `(` after a no-break space; `,(note)`, `);`,
-    `\](note)`, `,;`, `:.md`; and each of
+    `..`, `..a`, `..&eacute;t`, `, a.&eacute;t`, `._x`, `.)`, `."q"`, a combining accent, bold,
+    code, a link; `[(note)](u)` and `[.md](u)`, but not after a citation or a note; the three
+    after a space, at the start of the next source line, after a hard break, and `(` after a
+    no-break space; `,(note)`, `);`, `\](note)`, `,;`, `:.md`; and each of
     `[ : , ! " ' - -- ~ { $ = + / // * _ \ @ # % & < ? | ^`, a backtick, a digit and a letter.
   - The three, written plainly, with a `\` and as an entity, after what is no call: a formula, a
-    bare URL, `@k1` in prose, a note cited for the first time, and text that ends in `]` or `)`,
+    bare URL, `@k1` in prose, a note cited for the first time (but not the plain `(note)`, which
+    markdown reads as a link there), and text that ends in `]` or `)`,
     **with the bracket in the same piece and in one of its own**: `two\]`, `two&#93;`, `two)`,
     `two&#41;`, `two\\\]`, `"two&#34;)`.
 
@@ -4480,15 +4495,25 @@ one, and the `;` between two terms is never escaped.
   `.&eacute;t` in a heading, a head cell, a cell, a bullet, a numbered, a loose and a task item,
   a quote, a note, the caption of an image, of a table and of a group, a caption with a name,
   link text, the abstract, and inside slanted, bold and struck text, in bold with `*two*`. Each
-  reads as written. Then the same four **alone at the start** of each place that has a buffer,
-  with a call standing just before that place where one can: no `\` is written.
+  reads as written.
+
+  Then `;`, `(note)`, `.body` and `.&eacute;t` **alone at the start** of each place that begins
+  anew, right after a call that ended the place before it. The places: a head cell and a cell after
+  a cell that ends in `**c**`, and the first cell of a row after such a row, once under the head
+  and once in the body; an item after such an item, tight, loose, numbered and task, and an item
+  nested under one; a quote after such a paragraph; a note whose reference stands after `**c**`; the caption of a table whose last cell
+  ends in it; and link text, slanted and struck text straight after it. That is 60 documents.
+  **No `\` is written.** The source alone is compared here: a `\` too many changes no word on a
+  page, so the page could not fail. A heading and the abstract are not in the list: they have no
+  buffer of their own, and a paragraph before them has ended.
 
   (4) **The seams.**
   - A caption that ends in `**two**{#fig.b}`, `**two**. {#fig:b}`, `**two**.{#fig:b}`,
     `**two**; {#fig:b}`, `**two**(note){#fig:b}`, `**two**.md{#fig:b}` and
     `**two**.&eacute;{#fig:b}`: the name is the label, a reference to it compiles, and the
     caption keeps its words.
-  - `[x **two**.](u)word`, `**two**.*word*`, `**two**.![x](a.svg)word`, `**two**.$x$`: no `\`.
+  - `[x **two**.](u)word`, `**two**.*word*`, `**two**.![x](a.svg)word`, `**two**.$x$word` and
+    `**two**.[^a]word`, the note cited for the first time: no `\`.
     `**two**.&eacute;.word; (a)`: one, before the first full stop.
   - `` `a](b);c.d` `` prints what is between the backticks.
   - `alpha; beta (note); .md; (x)` in keywords is four terms with no `\`, and `**two**; beta`
@@ -4521,6 +4546,10 @@ one, and the `;` between two terms is never escaped.
   | Escapes whatever comes first after a call | (2), and (4) at `**two**{#fig.b}` |
   | Reads the last byte of the buffer for a call | (2), at `two&#93;` and `two&#41;` |
   | Counts a first note, or a formula, as a call | (2) |
+  | Lets a formula or a first note leave the state as it was | (4), at `**two**.$x$word` and `**two**.[^a]word`, and nothing else |
+  | Counts the image only where it does not open its paragraph | (1), at the image that opens one, and nothing else |
+  | Lets an image's call last one event too long | (2), at a line break after the image |
+  | Takes any full stop at the end of a piece for one straight after a call | (2), at `..&eacute;t` and `, a.&eacute;t` |
   | Keeps the state across an event that should clear it | (3), at the start of a cell and of an item; (4), at `[x **two**.](u)word` |
   | Escapes `;` and `(` everywhere | (2), (4) at the keywords, and the goldens |
   | Replaces `];` and `](` in the finished source | (4), at `` `a](b);c.d` `` |
@@ -4550,9 +4579,8 @@ one, and the `;` between two terms is never escaped.
   writes"*. In `core/src/page_tests.rs`, the two sentences at its top, which speak of the
   chapter looks and of Phases 19 to 22.
 
-  **Letur:** nothing to change there. It takes the fix with the release. **The release notes of
-  0.5.0** name the first known cost. **Commit plan: two commits, one push**: `fix(mpdf-001)`
-  with the README, then `spec(mpdf-001)`.
+  **Letur:** nothing to change there. It takes the fix with the release. **Commit plan: two
+  commits, one push**: `fix(mpdf-001)` with the README, then `spec(mpdf-001)`.
 
 - **Not in this phase**: a footnote in a heading (OQ-17), a hard line break in a heading, and an
   article's *References* alone at the foot of a page. A later phase takes those.
