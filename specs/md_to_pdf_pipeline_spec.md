@@ -118,6 +118,11 @@ phases:
     shipped: 2026-12-28
     cut: null
     by: null
+  - name: "Phase 23 — text straight after bold, code, a link and the like"
+    reviewed: null
+    shipped: null
+    cut: null
+    by: null
 
 extends: null
 supersedes: null
@@ -276,6 +281,11 @@ code block, a link — is an error: the CLI exits non-zero and names the first
 unsupported construct and its line. Silently dropping or flattening content
 would ship a PDF that lies about its source; a named error is the honest
 failure, and support arrives construct by construct in later phases or specs.
+
+> **CORRECTED 2026-12-28, by Phase 23.** The list above is what Typst interprets in *markup*.
+> Straight after a call the emitter wrote, such as `#strong[…]`, Typst is still reading code, and
+> there it also reads a `;`, a `(` and a `.` before a letter. Phase 23 has the emitter escape those
+> three in that one place. The decision this section records is unchanged.
 
 ### The title block's spacing is too small, measured (decision, recorded)
 
@@ -4332,6 +4342,220 @@ chapter's words begin further in. That, the 1.2em and the 0.5em are Typst's own,
   Case (8) reads the old text, so these edits do not disturb it. **Letur:** as Phase 21.
   **Commit plan: two commits, one push**: `feat(mpdf-001)` with the README and the samples, then
   `spec(mpdf-001)`.
+
+
+### Phase 23 — text straight after bold, code, a link and the like
+
+*Produces the observable: yes — `**two**; three` keeps its semicolon in the PDF, and
+`**two**(note)` and `**two**.md` become PDFs at all.*
+
+**Drafted 2026-12-28**, at the author's request, as the last phase before the 0.5.0 release.
+
+- **Step 0.** Yes, a small one: the escape rule gets a second rule that depends on position, and
+  how it tells a call from text is a decision. **Step 1.** It contradicts nothing. §2 promises
+  that body text reaches the PDF verbatim, and here it does not. **Step 2.** §2 and Phase 3 of
+  this spec own the escape rule. So a phase.
+
+**The fault.** Phase 3 writes bold as `#strong[two]` and left the escape rule for the text
+around it unchanged. But Typst goes on reading a call past its last bracket, and there it reads
+three things that are plain text everywhere else. Measured on `30399dd`:
+
+| Straight after a call | What Typst takes it for | What the author gets |
+| --- | --- | --- |
+| `;`, also as `\;` or `&#59;` | the end of the call | **the `;` is lost, with no error** |
+| `(`, also as `\(` or `&#40;` | more arguments | no PDF: *"expected function, found content"* |
+| `.` and a letter | a field of the call | no PDF: *"strong does not have field "md""* |
+| the same, where the call has such a field or method | that field | **a wrong page, with no error** |
+
+The last row is the worst. `**two**.body` prints *two*, `[two](url).dest` prints the URL,
+`[](#fig:a).target` prints nothing, `**two**.func()` prints *strong* and `**two**.fields()`
+prints *(body: [two])*. A keyword is no exception: `**two**.if` fails as `.md` does.
+
+**Which calls.** Bold, slanted, struck, code; a link, `<url>` and `<a@b.example>`; an image
+inside a line; a citation in each of its forms; a cross-reference; and a note cited a second
+time. The first time is right, because the label the emitter writes there ends the call. The
+fault is in every place text can stand: headings, cells, lists, quotes, notes, captions, link
+text, the abstract.
+
+**The rule.** Text stands *straight after a call* when the event before it ended one. There, and
+nowhere else:
+
+- a `;` or a `(` that comes first gets a `\` before it;
+- a `.` that comes first gets one **where the next character can begin a Typst name**, by
+  Typst's own test, `typst::syntax::is_id_start`, and is not `_`, which reaches the source as
+  `\_` and is right today. The next character is looked for past the end of the piece.
+
+**Why one `\` and not a `;` after every call (decision, recorded).** Ending each call with a `;`
+of its own is the simpler rule: no position, no looking ahead. It was built into the prototype
+and every page of case (1) is right. It does not split a group of citations either: `[@a];[@b]`
+reaches Typst with that very `;` between two calls today, and prints as one group. It is refused
+for what it moves: most of the 36 golden files, 25 of them, and any other fault of this phase
+would hide in that. With the `\` none moves, so the old goldens prove that nothing else did. **A
+third way** was looked at, joining the parser's text pieces before the walk with its own
+`TextMergeWithOffset`. It makes looking ahead trivial, and changes what the tests for `:::`,
+`: ` and `{#name}` see, which are written against the pieces.
+
+**How a call is told from text (decision, recorded).** By the event and **never by the bytes in
+the buffer**. A `]` can be told, because the author's own is always `\]`. A `)` cannot:
+`#raw("x")` and the author's `"x")` end alike. So the walk carries what the last event left:
+nothing, a call, or a call and one full stop with the piece cut there. Every event sets it anew.
+
+- **Scope: the state**, on `core/src/emit.rs:Walk`, set in `core/src/emit.rs:step` before the
+  event is dispatched, because the citation arm returns early. These leave a call: the end of an
+  emphasis, a strong emphasis, a strikethrough or a link; a code span; an image written in its
+  inline form; and a footnote reference whose label has a number already. A citation and a
+  cross-reference are links to the parser, so the link's end covers them. **Everything else
+  clears it**: a formula, a line break, the start of any construct, a first footnote reference.
+- **Scope: the text arm.** Only the last branch of the `Event::Text` arm asks, the one that
+  writes prose. The other caller of `core/src/emit.rs:escape_into` there, the caption marker,
+  opens its paragraph, so no call can stand before it. `escape_into` itself does not change.
+- **Scope: the full stop at the end of a piece.** In `**two**.&eacute;t` the full stop and the
+  *é* are two events. The full stop is written as it is, and when the next event is text that
+  begins with such a letter, the `\` is put in before it. It is the last byte of the buffer
+  then, so no offset the walk holds points past it. This is the file's second insert, beside the
+  label of an equation.
+
+**What the rule sees at the start of a buffer.** List items, quotes, cells, captions and link
+text have buffers of their own, and a note's text has a walk of its own. Each begins after an
+event that clears the state, so `**two**[(note)](url)` writes `[(note)]` as today. After a link
+closes, the state is *a call* again, for the text in the buffer around it. Both walks go through
+`step`, so a note's text needs nothing extra.
+
+**`{#name}` in a caption.** `core/src/emit.rs:caption_words` escapes the group a second time,
+alone, and expects the bytes that stand in the buffer. That stays exact with two positional
+rules: the group begins with `{`, which is none of the three and no letter, so what stands
+before it never changes a byte inside it.
+
+**Keywords.** Nothing changes. Every call is refused inside them, so no text there stands after
+one, and the `;` between two terms is never escaped.
+
+- **Known costs.**
+  - **An author who worked around the fault sees the workaround.** `**two**;;` prints one `;`
+    today and two after this phase, and `**two**;(note)`, which prints *two(note)* today, gains
+    the `;`.
+  - `[@a];[@b]` prints as one group today, *[1], [2]*, because the `;` is lost. It becomes
+    *[1];[2]*, as written.
+
+- **Predictions**, measured on 2026-12-28 on a copy of `30399dd` with the rule above, about 65
+  lines in `emit.rs`.
+
+  1. No golden moves: `core/tests/golden_test.rs` passes as it is, 237 tests.
+  2. Of the 173 runs of case (6), **170 agree and three change, each by one `;` and nothing
+     else**: `samples/showcase/showcase.md`, at `` `2`; leave it out ``, and
+     `samples/showcase/README.md`, at `` `--fetch`; none here does ``, as written and under
+     `press-release`. No other word on their pages changes, and no line breaks elsewhere.
+  3. Everything in case (2) keeps its bytes.
+
+- **Exit gate:** six cases. (1) to (5) are `core/src/page_tests.rs`. **Wherever a case says
+  *reads*, the words are taken from the compiled page, the whole line, and the source is
+  compared as well.**
+
+  (1) **Every call with every one of the three.** The calls: `**two**`, `*two*`, `~~two~~`,
+  `` `two` ``, `[two](https://a.example)`, `<https://a.example>`, `<a@b.example>`,
+  `![x](a.svg)`, `[@k1]`, `[+@k1]`, `[-@k1]`, `[@k1; @k2]`, `[](#fig:a)`, `[^n]` cited before,
+  and `***two***`. After each:
+  - `;`, `\;`, `&#59;`;
+  - `(note)`, `()`, `\(note)`, `&#40;note)`, the first two not after a citation or a note, where
+    markdown reads a link;
+  - `.md`, `\.md`, `&#46;md`, `.&#109;d`, `.&eacute;t`, `.中`, `.℘`, `.if`, `.body`, `.text`,
+    `.dest`, `.target`.
+
+  That is 275 documents. `One **two**; end.` reads *One two; end.*, and so for each. A failure
+  names every pair that is wrong and not the first.
+
+  (2) **What is right today, byte for byte.** The source is the literal one that stands in the
+  test, taken from the build before this phase.
+  - After each call of (1): nothing; `.`; a full stop and a space, a line break, `.5`, `.5a`,
+    `..`, `..a`, `._x`, `.)`, `."q"`, a combining accent, bold, code, a link; `[(note)](u)` and
+    `[.md](u)`, but not after a citation or a note; the three after a space, at the start of the
+    next source line, after a hard break, and `(` after a no-break space; `,(note)`, `);`,
+    `\](note)`, `,;`, `:.md`; and each of
+    `[ : , ! " ' - -- ~ { $ = + / // * _ \ @ # % & < ? | ^`, a backtick, a digit and a letter.
+  - The three, written plainly, with a `\` and as an entity, after what is no call: a formula, a
+    bare URL, `@k1` in prose, a note cited for the first time, and text that ends in `]` or `)`,
+    **with the bracket in the same piece and in one of its own**: `two\]`, `two&#93;`, `two)`,
+    `two&#41;`, `two\\\]`, `"two&#34;)`.
+
+  (3) **Every place, and the start of every buffer.** `**two**` with `;`, `(note)`, `.body` and
+  `.&eacute;t` in a heading, a head cell, a cell, a bullet, a numbered, a loose and a task item,
+  a quote, a note, the caption of an image, of a table and of a group, a caption with a name,
+  link text, the abstract, and inside slanted, bold and struck text, in bold with `*two*`. Each
+  reads as written. Then the same four **alone at the start** of each place that has a buffer,
+  with a call standing just before that place where one can: no `\` is written.
+
+  (4) **The seams.**
+  - A caption that ends in `**two**{#fig.b}`, `**two**. {#fig:b}`, `**two**.{#fig:b}`,
+    `**two**; {#fig:b}`, `**two**(note){#fig:b}`, `**two**.md{#fig:b}` and
+    `**two**.&eacute;{#fig:b}`: the name is the label, a reference to it compiles, and the
+    caption keeps its words.
+  - `[x **two**.](u)word`, `**two**.*word*`, `**two**.![x](a.svg)word`, `**two**.$x$`: no `\`.
+    `**two**.&eacute;.word; (a)`: one, before the first full stop.
+  - `` `a](b);c.d` `` prints what is between the backticks.
+  - `alpha; beta (note); .md; (x)` in keywords is four terms with no `\`, and `**two**; beta`
+    there is still refused as *emphasis inside keywords*.
+  - `[@k1];[@k2]` reads *[1];[2]*.
+
+  (5) **A title, in all five looks.** `` # A **two**; `b`; end `` and the same with `(note)`,
+  `.body` and `.&eacute;t`: in the heading, and in the three chapter looks also on the contents
+  page and in the line at the top of a later page.
+
+  (6) **The rest does not move.** No golden is edited. Then Phase 19's case (7) and the six runs
+  of Phase 21: the build at `30399dd` against the build after this phase, in two target
+  directories, over the text at `30399dd`: 88 files, 173 runs, 142 PDFs and 31 refusals. All
+  agree but the three of prediction 2, whose words are the old ones with one `;` more. The old
+  build must fail on `**two**(note)` and the new one must accept it. `git diff` names no file
+  under `core/assets/`, and neither `frontmatter.rs` nor `lib.rs`: **the frontmatter keys and
+  the public API are unchanged.**
+
+  **The wrong fixes, and the case that catches each.** All were built into the prototype and
+  run, and each failed there:
+
+  | The wrong fix | Caught by |
+  | --- | --- |
+  | Leaves out one call: bold, slanted, struck, code, a link, the image, the citation, the cross-reference or the second note | (1), at that call. For the struck word, the link, the image, the cross-reference and the note it is the only case that does |
+  | Leaves out one of the three | (1), (3), (4), (5) |
+  | Looks for the letter in the same piece only | (1), at `.&eacute;t` and `&#46;md` |
+  | Takes a letter to be ASCII, or whatever Rust calls alphabetic | (1), at `.中`; at `.℘` alone |
+  | Takes `_` for a letter | (2), at `._x` |
+  | Escapes every full stop after a call | (2), and eight goldens |
+  | Escapes whatever comes first after a call | (2), and (4) at `**two**{#fig.b}` |
+  | Reads the last byte of the buffer for a call | (2), at `two&#93;` and `two&#41;` |
+  | Counts a first note, or a formula, as a call | (2) |
+  | Keeps the state across an event that should clear it | (3), at the start of a cell and of an item; (4), at `[x **two**.](u)word` |
+  | Escapes `;` and `(` everywhere | (2), (4) at the keywords, and the goldens |
+  | Replaces `];` and `](` in the finished source | (4), at `` `a](b);c.d` `` |
+  | Works in the document's walk and not in a note's | (3), at the note |
+  | Puts a space or an invisible character between | (1): the line read is not the line written |
+  | Ends every call with a `;` | (2), and the goldens |
+
+- **Close-out.** `README.md`: under the list of characters that are escaped, one sentence that a
+  `;`, a `(` and a `.` before a letter are too, straight after bold, code, a link and the like.
+  No sample changes.
+
+  `rules/pipeline.md`: "The escape rule" gains the second positional rule, the state and the
+  calls that set it. **The file is at its cap of 1532 today, so `max_lines` moves to the
+  measured count.** These sentences stop being true:
+  - *"One rule depends on position"*, under "The escape rule": two do;
+  - *"exact, because the escape's one positional rule looks back no further than the last
+    newline and the group opens with `{`"*, on a caption's name;
+  - *"`;` is not in `SPECIAL`, so the separator is a character the escape pass never touches"*,
+    on keywords: it touches one after a call, and no call stands there;
+  - *"is an append, one insert excepted since Phase 12"* and *"The insert is the equation
+    label's"*, on a figure's record: two inserts.
+
+  In `core/src/emit.rs` the comments that say the same: over `escape_into`, *"One rule depends
+  on position"*, which stays true of that function and needs the other rule named beside it; in
+  `caption_words`, *"`escape_into`'s one positional rule"*; over `Keywords`, *"a character the
+  escape pass never touches"*; and over `Figure`, *"one insert, the label an equation's name
+  writes"*. In `core/src/page_tests.rs`, the two sentences at its top, which speak of the
+  chapter looks and of Phases 19 to 22.
+
+  **Letur:** nothing to change there. It takes the fix with the release. **The release notes of
+  0.5.0** name the first known cost. **Commit plan: two commits, one push**: `fix(mpdf-001)`
+  with the README, then `spec(mpdf-001)`.
+
+- **Not in this phase**: a footnote in a heading (OQ-17), a hard line break in a heading, and an
+  article's *References* alone at the foot of a page. A later phase takes those.
 
 
 <!--
