@@ -74,7 +74,7 @@
   line(length: 100%, stroke: 0.5pt + luma(60%)),
 )
 
-#let chaptered(look, title: none, author: none, affiliation: none, columns: 1, date: none, equations: "plain", figures: "flat", headings: "plain", citations: "numeric", doc) = {
+#let chaptered(look, title: none, author: none, affiliation: none, columns: 1, date: none, equations: "plain", figures: "flat", headings: "plain", citations: "numeric", paragraphs: "spaced", doc) = {
   set page(
     paper: "a4",
     margin: 3.5cm,
@@ -84,6 +84,24 @@
   )
   set text(font: "Libertinus Serif", size: 11pt, lang: "en")
   set par(justify: true, leading: 0.7em, spacing: 1.15em)
+
+  // What parts two paragraphs. `spaced` is the gap above, and nothing here acts on
+  // it. Under `indented` a paragraph that follows a paragraph is set in instead, and
+  // stands one line of this look under the last.
+  //
+  // **A `show` rule and not a `set`, which is the whole of it.** Typst also takes the
+  // gap around a list, a block of code, a table and an equation, between the items of
+  // a loose list and between two references from the paragraph setting around them,
+  // and a plain `set par` would close all of those. This reaches the paragraph alone.
+  // A quote has a gap of its own, which neither form moves. The condition stands
+  // behind the rule, because a rule inside an `if` block ends with the block.
+  show par: set par(first-line-indent: 1.5em, spacing: 0.7em) if paragraphs == "indented"
+  // Code sets smaller, so its own gap is smaller too, and until its neighbour's closed
+  // the larger of the two counted. This is the text's gap, in points. Not `set block`:
+  // that would beat a heading's own space where code follows one. Known cost: two
+  // blocks of code with nothing between them stand a little further apart.
+  show raw.where(block: true): set par(spacing: 12.65pt) if paragraphs == "indented"
+
   set smartquote(enabled: false)
   // In `em`, so that code in a chapter's title grows with it. Typst's own rule
   // sets code at 0.8em and this one multiplies it: 9.5pt in the body's 11pt.
@@ -138,6 +156,14 @@
   show enum: within
   show terms: within
   show footnote.entry: within
+
+  // A note is set in its own size and leading, which Typst makes 0.85em and 0.5em, so
+  // it takes both rules again in its own measure. They are the inner ones, and win.
+  show footnote.entry: it => {
+    show par: set par(spacing: 0.5em) if paragraphs == "indented"
+    show raw.where(block: true): set par(spacing: 10.75pt) if paragraphs == "indented"
+    it
+  }
 
   set math.equation(numbering: if equations == "numbered" { "(1)" } else { none })
 

@@ -3,7 +3,7 @@
 //! what stands at its head and its foot, and where each line sits.
 //!
 //! **Here and not in `tests/`** because the public API returns only bytes. The
-//! exit gates of `mpdf-001` Phases 19 and 20 are written against this file, and each
+//! exit gates of `mpdf-001` Phases 19 to 21 are written against this file, and each
 //! test names the case it is: Phase 19's, where it names no phase.
 
 use super::*;
@@ -516,17 +516,29 @@ fn an_empty_document_compiles_under_every_look() {
     }
 }
 
-/// One thing drawn on a page: a rule, or a stretch of type in one style. Lengths are
-/// in pt, from the top and the left edge of the page.
+/// What a mark is. A level line is told apart from every other shape, because a test
+/// below counts the rules on a page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Type,
+    Rule,
+    Image,
+    /// A task's box or its tick, or an upright line of a table.
+    Shape,
+}
+
+/// One thing drawn on a page: a stretch of type in one style, a rule, an image or
+/// another shape. Lengths are in pt, from the top and the left edge of the page.
 #[derive(Debug, Clone)]
 struct Mark {
-    /// The rule's height, or the type's baseline.
+    kind: Kind,
+    /// The type's baseline, or the top of anything else.
     y: f64,
     left: f64,
     right: f64,
-    /// `None` for a rule.
+    /// `None` for what is not type.
     words: Option<String>,
-    /// The type's size, or the rule's thickness.
+    /// The type's size, the rule's thickness, or the height of an image or a shape.
     size: f64,
     bold: bool,
     italic: bool,
@@ -540,22 +552,38 @@ fn collect_marks(frame: &Frame, at: Point, out: &mut Vec<Mark>) {
         match item {
             FrameItem::Group(group) => collect_marks(&group.frame, here, out),
             FrameItem::Shape(shape, _) => {
-                let Geometry::Line(to) = shape.geometry else {
-                    panic!("a shape that is no line: {shape:?}");
+                let stroke = shape.stroke.as_ref().expect("a shape has a stroke");
+                let around = shape.geometry.bbox(None);
+                let level =
+                    matches!(shape.geometry, Geometry::Line(to) if to.y.to_pt().abs() < 0.01);
+                let (kind, size) = if level {
+                    (Kind::Rule, stroke.thickness)
+                } else {
+                    (Kind::Shape, around.max.y - around.min.y)
                 };
-                assert!(to.y.to_pt().abs() < 0.01, "a rule that is not level");
-                let stroke = shape.stroke.as_ref().expect("a rule has a stroke");
                 out.push(Mark {
-                    y,
-                    left,
-                    right: left + to.x.to_pt(),
+                    kind,
+                    y: y + around.min.y.to_pt(),
+                    left: left + around.min.x.to_pt(),
+                    right: left + around.max.x.to_pt(),
                     words: None,
-                    size: stroke.thickness.to_pt(),
+                    size: size.to_pt(),
                     bold: false,
                     italic: false,
                     colour: stroke.paint.clone(),
                 });
             }
+            FrameItem::Image(_, size, _) => out.push(Mark {
+                kind: Kind::Image,
+                y,
+                left,
+                right: left + size.x.to_pt(),
+                words: None,
+                size: size.y.to_pt(),
+                bold: false,
+                italic: false,
+                colour: Paint::Solid(Color::BLACK),
+            }),
             FrameItem::Text(text) => {
                 let face = text.font.info().variant;
                 assert!(
@@ -563,6 +591,7 @@ fn collect_marks(frame: &Frame, at: Point, out: &mut Vec<Mark>) {
                     "a weight that is neither regular nor bold: {face:?}"
                 );
                 out.push(Mark {
+                    kind: Kind::Type,
                     y,
                     left,
                     right: left + text.width().to_pt(),
@@ -578,12 +607,19 @@ fn collect_marks(frame: &Frame, at: Point, out: &mut Vec<Mark>) {
     }
 }
 
-/// Every page as its marks, top to bottom and left to right. Runs that touch on one
-/// baseline in one style are one mark, so a name and its superscript are not two.
-fn marks(md: &str, assets: &[Asset]) -> Vec<Vec<Mark>> {
+/// Every page as its marks, in the order its frames hold them.
+fn drawn(md: &str, assets: &[Asset]) -> Vec<Vec<Mark>> {
     each_page(md, assets, |frame| {
         let mut found = Vec::new();
         collect_marks(frame, Point::new(Abs::zero(), Abs::zero()), &mut found);
+        found
+    })
+}
+
+/// Every page as its marks, top to bottom and left to right. Runs that touch on one
+/// baseline in one style are one mark, so a name and its superscript are not two.
+fn marks(md: &str, assets: &[Asset]) -> Vec<Vec<Mark>> {
+    let pages = drawn(md, assets).into_iter().map(|mut found| {
         found.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.left.total_cmp(&b.left)));
         let mut joined: Vec<Mark> = Vec::new();
         for mark in found {
@@ -603,7 +639,8 @@ fn marks(md: &str, assets: &[Asset]) -> Vec<Vec<Mark>> {
             }
         }
         joined
-    })
+    });
+    pages.collect()
 }
 
 /// Where a mark stands across the page, between the edges of the text.
@@ -690,7 +727,12 @@ impl Row {
 
     fn holds(&self, mark: &Mark) -> bool {
         let colour = Color::Process(ProcessColor::Luma(Luma::new(self.luma, 1.0)));
-        near(mark.y, self.y)
+        let kind = match self.words {
+            Some(_) => Kind::Type,
+            None => Kind::Rule,
+        };
+        mark.kind == kind
+            && near(mark.y, self.y)
             && self.across.holds(mark.left, mark.right)
             && mark.words.as_deref().map(str::trim_end) == self.words
             && (mark.size - self.size).abs() < 0.01
@@ -903,7 +945,7 @@ fn novel_and_thesis_are_drawn_to_the_values() {
                         );
                     }
                     assert_eq!(
-                        page.iter().filter(|mark| mark.words.is_none()).count(),
+                        page.iter().filter(|mark| mark.kind == Kind::Rule).count(),
                         rows.iter().filter(|row| row.words.is_none()).count(),
                         "{what}: how many rules"
                     );
@@ -911,4 +953,512 @@ fn novel_and_thesis_are_drawn_to_the_values() {
             }
         }
     }
+}
+
+/// A look as Phase 21's gate asks after it: its name, its margin in cm, and how much
+/// further apart it sets two blocks of code in a row under `indented`, in pt.
+type Look = (&'static str, f64, f64);
+
+const ARTICLE: Look = ("article", 2.5, 1.2);
+const PRESS_RELEASE: Look = ("press-release", 3.0, 1.65);
+const BOOK: Look = ("book", 3.5, 1.72);
+const NOVEL: Look = ("novel", 3.5, 1.72);
+const THESIS: Look = ("thesis", 3.5, 1.72);
+const EVERY_LOOK: [Look; 5] = [ARTICLE, PRESS_RELEASE, BOOK, NOVEL, THESIS];
+
+/// A4, in pt.
+const PAGE: (f64, f64) = (595.28, 841.89);
+
+fn in_chapters(look: Look) -> bool {
+    [BOOK, NOVEL, THESIS].contains(&look)
+}
+
+/// The two agree as Phase 21's gate asks: to 0.02pt.
+fn agree(one: f64, two: f64) -> bool {
+    (one - two).abs() < 0.02
+}
+
+/// One document under `paragraphs: spaced` and under `indented`, as its marks.
+fn both_ways(look: Look, columns: u8, keys: &str, text: &str) -> [Vec<Vec<Mark>>; 2] {
+    let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30"/></svg>"#;
+    let picture = |path: &str| Asset {
+        path: path.into(),
+        bytes: svg.to_vec(),
+    };
+    let assets = [picture("a.svg"), picture("b.svg"), library(3)];
+    ["spaced", "indented"].map(|paragraphs| {
+        let md = format!(
+            "---\ntemplate: {}\ncolumns: {columns}\nparagraphs: {paragraphs}\n{keys}---\n\n{text}",
+            look.0
+        );
+        drawn(&md, &assets)
+    })
+}
+
+/// The words of a mark, and nothing for what has none.
+fn words(mark: &Mark) -> &str {
+    mark.words.as_deref().map_or("", str::trim)
+}
+
+/// Where the one mark that says this stands among the others.
+fn at(marks: &[Mark], said: &str, what: &str) -> usize {
+    let found: Vec<usize> = (0..marks.len())
+        .filter(|&index| words(&marks[index]) == said)
+        .collect();
+    assert_eq!(found.len(), 1, "{what}: {said:?} in {marks:#?}");
+    found[0]
+}
+
+/// The two hold the same things in the same order, wherever they stand.
+fn same_things(spaced: &[Mark], indented: &[Mark], what: &str) {
+    let things = |marks: &[Mark]| -> Vec<(Kind, String)> {
+        marks
+            .iter()
+            .map(|mark| (mark.kind, words(mark).to_string()))
+            .collect()
+    };
+    assert_eq!(things(spaced), things(indented), "{what}: what is drawn");
+}
+
+/// The two are the same marks at the same places on every page.
+fn same_pages(spaced: &[Vec<Mark>], indented: &[Vec<Mark>], what: &str) {
+    assert_eq!(spaced.len(), indented.len(), "{what}: how many pages");
+    for (number, (one, two)) in spaced.iter().zip(indented).enumerate() {
+        let what = format!("{what}, page {}", number + 1);
+        same_things(one, two, &what);
+        for (one, two) in one.iter().zip(two) {
+            assert!(
+                agree(one.y, two.y)
+                    && agree(one.left, two.left)
+                    && agree(one.right, two.right)
+                    && agree(one.size, two.size),
+                "{what}: {one:#?} became {two:#?}"
+            );
+        }
+    }
+}
+
+/// A paragraph that wraps in every look at either column count, so that the distance
+/// between two of its lines can be read off it.
+const WRAPS: &str = "Pone words that run on for long enough to wrap whatever the column is and then a \
+                     few more words that run on for long enough to wrap whatever the column is.";
+
+const DIAGRAM: &str = "```mermaid\nflowchart TB\n  A --> B\n```";
+
+/// Phase 21's gate (2), the blocks: a name, the markdown between `Ptwo.` and
+/// `Pafter.`, and the paragraphs in it or right after it that follow a paragraph.
+fn blocks() -> Vec<(&'static str, String, &'static [&'static str])> {
+    let code = "```\nCode\n```";
+    let table = "| Tone |\n| - |\n| Ttwo |";
+    let none: &'static [&'static str] = &[];
+    let plain = |name, block: &str| (name, block.to_string(), none);
+    vec![
+        plain("a ##", "## Sub"),
+        plain("a ###", "### Subsub"),
+        plain("a rule", "---"),
+        plain("a quote", "> Qone"),
+        plain("a table", table),
+        plain("an equation", "$$\nx = 1\n$$"),
+        plain("code", code),
+        plain("an image", "![a](a.svg)"),
+        plain("a diagram", DIAGRAM),
+        plain("a captioned table", &format!("{table}\n\n: Tab.")),
+        plain("a captioned listing", &format!("{code}\n\n: Lst.")),
+        plain("a captioned image", "![a](a.svg)\n\n: Fig."),
+        plain("a captioned diagram", &format!("{DIAGRAM}\n\n: Dia.")),
+        plain(
+            "a group",
+            "::: figure\n\n![a](a.svg)\n\n![b](b.svg)\n\n: Both.\n\n:::",
+        ),
+        plain("a tight list", "- Ione\n- Itwo"),
+        plain("a loose list", "- Ione\n\n- Itwo"),
+        plain("a tight numbered list", "1. Ione\n2. Itwo"),
+        plain("a loose numbered list", "1. Ione\n\n2. Itwo"),
+        plain("a tight task list", "- [x] Ione\n- [ ] Itwo"),
+        plain("a loose task list", "- [x] Ione\n\n- [ ] Itwo"),
+        plain("a ## and then code", &format!("## Sub\n\n{code}")),
+        plain("code and then a ##", &format!("{code}\n\n## Sub")),
+        plain("code and then a list", &format!("{code}\n\n- Ione\n- Itwo")),
+        plain("code twice", &format!("{code}\n\n```\nCodetwo\n```")),
+        (
+            "a quote of two paragraphs",
+            "> Qone\n>\n> Qtwo".into(),
+            &["Qtwo"][..],
+        ),
+        (
+            "a bullet item of two paragraphs",
+            "- Ione\n\n  Iand\n\n- Itwo".into(),
+            &["Iand"][..],
+        ),
+        (
+            "a numbered item of two paragraphs",
+            "1. Ione\n\n   Iand\n\n2. Itwo".into(),
+            &["Iand"][..],
+        ),
+        (
+            "a task of two paragraphs",
+            "- [x] Ione\n\n  Iand\n\n- [ ] Itwo".into(),
+            &["Iand"][..],
+        ),
+        plain(
+            "a quote with code between its two",
+            "> Qone\n>\n> ```\n> Code\n> ```\n>\n> Qtwo",
+        ),
+        plain(
+            "a bullet item with code between its two",
+            "- Ione\n\n  ```\n  Code\n  ```\n\n  Iand\n\n- Itwo",
+        ),
+        plain(
+            "a task with code between its two",
+            "- [x] Ione\n\n  ```\n  Code\n  ```\n\n  Iand\n\n- [ ] Itwo",
+        ),
+        (
+            "an equation inside a paragraph",
+            "Before the formula $$x = 1$$ after it.".into(),
+            &["Before the formula", "Pafter."][..],
+        ),
+    ]
+}
+
+/// Phase 21's gate (2), for one look at one column count. Under `indented` a paragraph
+/// that follows a paragraph moves in by 1.5em and stands one line under it, everything
+/// below comes up by the gap that closed, and nothing else moves.
+///
+/// Every mark on the page is compared, so a block that lost some of its own gap fails
+/// here, and so does a list mark or a task box that parted from its words. No document
+/// is skipped: one that did not fit its page or its column fails.
+fn every_block_keeps_its_gap(look: Look, columns: u8) {
+    let margin = look.1 / 2.54 * 72.0;
+    for (block, md, inner) in blocks() {
+        let what = format!("{} at {columns}, {block}", look.0);
+        let text = format!("{WRAPS}\n\nPtwo.\n\n{md}\n\nPafter.\n\nPlast.\n");
+        let pages = both_ways(look, columns, "", &text);
+        assert!(pages.iter().all(|pages| pages.len() == 1), "{what}: pages");
+
+        // The page number is the one thing under the text, and it stays.
+        let [(foot, spaced), (foot_too, indented)] = pages.map(|mut pages| {
+            let page = pages.remove(0);
+            page.into_iter()
+                .partition::<Vec<Mark>, _>(|mark| mark.y > PAGE.1 - margin)
+        });
+        assert_eq!(foot.len(), usize::from(in_chapters(look)), "{what}: foot");
+        same_pages(&[foot], &[foot_too], &what);
+
+        same_things(&spaced, &indented, &what);
+        for mark in spaced.iter().chain(&indented) {
+            assert!(
+                columns == 1 || mark.right < PAGE.0 / 2.0,
+                "{what}: past the first column: {mark:?}"
+            );
+        }
+
+        // The wrapped paragraph: its lines are what stands over `Ptwo.`.
+        let second = spaced[at(&spaced, "Ptwo.", &what)].y;
+        let lines: Vec<&Mark> = spaced.iter().filter(|mark| mark.y < second - 1.0).collect();
+        assert!(lines.len() > 1, "{what}: the first paragraph does not wrap");
+        let pitch = lines[1].y - lines[0].y;
+
+        for mark in &spaced {
+            let said = words(mark);
+            let of_the_text = mark.y < second + 1.0
+                || ["Pafter.", "Plast.", "Before the formula", "after it."].contains(&said);
+            assert!(
+                !of_the_text || agree(mark.left, margin),
+                "{what}: not at the margin under spaced: {mark:?}"
+            );
+        }
+
+        // Where the text comes up, and by how much: at each paragraph that follows one,
+        // by what its gap was over one line, and down again at the second block of code.
+        let set_in: Vec<usize> = ["Ptwo.", "Plast."]
+            .iter()
+            .chain(inner)
+            .map(|said| at(&spaced, said, &what))
+            .collect();
+        let over = |page: &[Mark], index: usize| {
+            let above = page
+                .iter()
+                .filter(|mark| mark.kind == Kind::Type && mark.y < page[index].y - 1.0)
+                .map(|mark| mark.y)
+                .fold(f64::MIN, f64::max);
+            page[index].y - above
+        };
+        let mut moves: Vec<(f64, f64)> = Vec::new();
+        for &index in &set_in {
+            let closed = over(&spaced, index) - pitch;
+            assert!(closed > 1.0, "{what}: no gap to close: {:?}", spaced[index]);
+            moves.push((spaced[index].y, closed));
+            assert!(
+                agree(over(&indented, index), pitch),
+                "{what}: not one line under the last: {:?}",
+                indented[index]
+            );
+        }
+        if block == "code twice" {
+            moves.push((spaced[at(&spaced, "Codetwo", &what)].y, -look.2));
+        }
+
+        for (index, (one, two)) in spaced.iter().zip(&indented).enumerate() {
+            let up: f64 = moves
+                .iter()
+                .filter(|(from, _)| one.y > from - 0.5)
+                .map(|(_, by)| by)
+                .sum();
+            let inwards = if set_in.contains(&index) {
+                1.5 * one.size
+            } else {
+                0.0
+            };
+            assert!(
+                agree(two.y, one.y - up)
+                    && agree(two.left, one.left + inwards)
+                    && agree(two.right, one.right + inwards),
+                "{what}: up by {up:.2} and in by {inwards:.2} was asked of {one:#?}, and it is {two:#?}"
+            );
+        }
+    }
+}
+
+/// One test for each look at each column count, so that they run side by side.
+macro_rules! every_block_keeps_its_gap_in {
+    ($($name:ident: $look:ident at $columns:literal,)*) => {$(
+        #[test]
+        fn $name() {
+            every_block_keeps_its_gap($look, $columns);
+        }
+    )*};
+}
+
+every_block_keeps_its_gap_in! {
+    every_block_keeps_its_gap_in_the_article: ARTICLE at 1,
+    every_block_keeps_its_gap_in_the_article_in_two_columns: ARTICLE at 2,
+    every_block_keeps_its_gap_in_the_press_release: PRESS_RELEASE at 1,
+    every_block_keeps_its_gap_in_the_press_release_in_two_columns: PRESS_RELEASE at 2,
+    every_block_keeps_its_gap_in_the_book: BOOK at 1,
+    every_block_keeps_its_gap_in_the_book_in_two_columns: BOOK at 2,
+    every_block_keeps_its_gap_in_the_novel: NOVEL at 1,
+    every_block_keeps_its_gap_in_the_novel_in_two_columns: NOVEL at 2,
+    every_block_keeps_its_gap_in_the_thesis: THESIS at 1,
+    every_block_keeps_its_gap_in_the_thesis_in_two_columns: THESIS at 2,
+}
+
+/// Phase 21's gate (3), the note. It is set in its own size and its own leading, so a
+/// paragraph in it moves in by 1.5em of that and stands one of *its* lines under the
+/// last. The code and the list keep their distances: the list is what a look that
+/// closed the paragraph setting inside the note fails at.
+#[test]
+fn a_note_sets_its_paragraphs_apart_by_its_own_lines() {
+    let text = format!(
+        "Body[^n].\n\n[^n]: None {}\n\n    Ntwo.\n\n    ```\n    Code\n    ```\n\n    Nthree.\n\n    \
+         Nfour.\n\n    - Lone\n\n    - Ltwo\n\n    Nfive.\n",
+        "words that run on and wrap in the note itself ".repeat(5)
+    );
+    for look in EVERY_LOOK {
+        for columns in [1, 2] {
+            let what = format!("{} at {columns}, a note", look.0);
+            let bottom = PAGE.1 - look.1 / 2.54 * 72.0;
+            let [spaced, indented] = both_ways(look, columns, "", &text).map(|mut pages| {
+                assert_eq!(pages.len(), 1, "{what}: pages");
+                let mut page = pages.remove(0);
+                page.retain(|mark| mark.y < bottom);
+                let first = page.iter().position(|mark| words(mark).starts_with("None"));
+                let first = first.unwrap_or_else(|| panic!("{what}: no note: {page:#?}"));
+                page.split_off(first)
+            });
+            same_things(&spaced, &indented, &what);
+            let from = at(&spaced, "Ntwo.", &what);
+            assert!(from > 1, "{what}: the first paragraph does not wrap");
+            let said: Vec<&str> = spaced[from..]
+                .iter()
+                .map(words)
+                .filter(|said| *said != "•")
+                .collect();
+            assert_eq!(
+                said,
+                [
+                    "Ntwo.", "Code", "Nthree.", "Nfour.", "Lone", "Ltwo", "Nfive."
+                ],
+                "{what}"
+            );
+
+            let (edge, pitch) = (spaced[1].left, spaced[1].y - spaced[0].y);
+            for index in 1..spaced.len() {
+                let (one, two) = (&spaced[index], &indented[index]);
+                let said = words(one);
+                assert!(
+                    !said.starts_with('N') || agree(one.left, edge),
+                    "{what}: not at the note's margin under spaced: {one:?}"
+                );
+                let set_in = ["Ntwo.", "Nfour."].contains(&said);
+                let gap = |page: &[Mark]| page[index].y - page[index - 1].y;
+                let (inwards, want) = if set_in {
+                    assert!(gap(&spaced) > pitch + 1.0, "{what}: no gap to close");
+                    (1.5 * one.size, pitch)
+                } else {
+                    (0.0, gap(&spaced))
+                };
+                assert!(
+                    agree(two.left, one.left + inwards) && agree(gap(&indented), want),
+                    "{what}: in by {inwards:.2} and {want:.2} under the last was asked of \
+                     {one:#?}, and it is {two:#?} at {:.2}",
+                    gap(&indented)
+                );
+            }
+        }
+    }
+}
+
+/// Phase 21's gate (3), the abstract, which each look sets in its own size. The first
+/// paragraph of the text after it begins at the margin.
+#[test]
+fn an_abstract_sets_its_paragraphs_apart_by_its_own_lines() {
+    let text = format!(
+        "::: abstract\n\nAone {}\n\nAtwo.\n\nAthree.\n\n:::\n\nPone.\n",
+        "words that run on and wrap in the abstract itself ".repeat(5)
+    );
+    for look in EVERY_LOOK {
+        for columns in [1, 2] {
+            let what = format!("{} at {columns}, an abstract", look.0);
+            let margin = look.1 / 2.54 * 72.0;
+            let [spaced, indented] = both_ways(look, columns, "", &text).map(|pages| {
+                let all: Vec<Mark> = pages.into_iter().flatten().collect();
+                let body = &all[at(&all, "Pone.", &what)];
+                assert!(agree(body.left, margin), "{what}: {body:?}");
+                let first = all.iter().position(|mark| words(mark).starts_with("Aone"));
+                let last = at(&all, "Athree.", &what);
+                all[first.unwrap()..=last].to_vec()
+            });
+            same_things(&spaced, &indented, &what);
+            let count = spaced.len();
+            assert!(count > 3, "{what}: the first paragraph does not wrap");
+            assert_eq!(words(&spaced[count - 2]), "Atwo.", "{what}");
+
+            let pitch = spaced[1].y - spaced[0].y;
+            for index in 1..count {
+                let (one, two) = (&spaced[index], &indented[index]);
+                assert!(agree(one.left, spaced[0].left), "{what}: {one:?}");
+                let inwards = if index >= count - 2 {
+                    1.5 * one.size
+                } else {
+                    0.0
+                };
+                assert!(
+                    agree(two.left, one.left + inwards)
+                        && agree(two.y - indented[index - 1].y, pitch),
+                    "{what}: in by {inwards:.2} and {pitch:.2} under the last was asked of \
+                     {one:#?}, and it is {two:#?}"
+                );
+            }
+        }
+    }
+}
+
+/// Phase 21's gate (3), a diagram that floats. It is not between the two paragraphs
+/// around it, so the second follows the first. Where it stays in the column the second
+/// begins at the margin, and nothing on the page moves.
+#[test]
+fn a_paragraph_follows_the_one_before_a_floating_diagram() {
+    let text = format!(
+        "{WRAPS}\n\n```mermaid\nerDiagram\n    MASTER ||--o{{ SECTION : names\n    \
+         MASTER ||--o| BIBLIOGRAPHY : names\n    SECTION ||--o{{ IMAGE : names\n```\n\n\
+         : What a master names, and what its sections do.\n\nPafter.\n"
+    );
+    for look in EVERY_LOOK {
+        for columns in [1, 2] {
+            let what = format!("{} at {columns}, a wide diagram", look.0);
+            let pages = both_ways(look, columns, "", &text);
+            assert!(pages.iter().all(|pages| pages.len() == 1), "{what}: pages");
+            let [spaced, indented] = &pages;
+            let after = at(&spaced[0], "Pafter.", &what);
+            let margin = look.1 / 2.54 * 72.0;
+            assert!(agree(spaced[0][after].left, margin), "{what}: under spaced");
+            if !in_chapters(look) || columns == 1 {
+                same_pages(spaced, indented, &what);
+                continue;
+            }
+            let drawing = indented[0].iter().find(|mark| mark.kind == Kind::Image);
+            assert!(
+                drawing.is_some_and(|mark| mark.right > PAGE.0 / 2.0),
+                "{what}: it does not float: {drawing:?}"
+            );
+            let first = indented[0]
+                .iter()
+                .position(|mark| words(mark).starts_with("Pone"))
+                .unwrap();
+            let (lines, found) = (&indented[0][first..], &indented[0][after]);
+            let last = lines
+                .iter()
+                .filter(|mark| mark.kind == Kind::Type && mark.y < found.y - 1.0)
+                .map(|mark| mark.y)
+                .fold(f64::MIN, f64::max);
+            assert!(
+                agree(found.left, margin + 1.5 * found.size)
+                    && agree(found.y - last, lines[1].y - lines[0].y),
+                "{what}: not set in, one line under the last: {found:?}"
+            );
+        }
+    }
+}
+
+const FRONT: &str = "title: T\nauthor: A^1; B^2\naffiliation: C; D\ndate: E\nheadings: 1\n";
+const SUMMARY: &str = "::: abstract\n\nSummary.\n\n:::\n\n";
+const TERMS: &str = "::: keywords\n\nrain; gauges\n\n:::\n\n";
+
+/// Phase 21's gate (4), for one document in which no paragraph follows a paragraph:
+/// the two values give the same page, title page, openings and reference list included.
+fn what_a_look_sets_for_itself_stays(
+    keys: &str,
+    text: &str,
+    check: impl Fn(&str, Look, &[Vec<Mark>]),
+) {
+    for look in EVERY_LOOK {
+        for columns in [1, 2] {
+            let what = format!("{} at {columns}", look.0);
+            let [spaced, indented] = both_ways(look, columns, &format!("{FRONT}{keys}"), text);
+            check(&what, look, &spaced);
+            same_pages(&spaced, &indented, &what);
+        }
+    }
+}
+
+/// Gate (4), its first document. The one paragraph of the chapter is longer than a
+/// page, so that in the chapter looks a page has a line at its top.
+#[test]
+fn the_front_matter_a_long_chapter_and_the_references_stay() {
+    let one = "The water rises in the glass and the observer writes the figure down. ".repeat(120);
+    let text = format!("{SUMMARY}{TERMS}# One\n\n{one}[@k0] [@k1] [@k2]\n\n# Two\n\nBody.\n");
+    what_a_look_sets_for_itself_stays("bibliography: r.bib\n", &text, |what, look, pages| {
+        if in_chapters(look) {
+            assert!(pages.len() >= 5, "{what}: {} pages", pages.len());
+            assert!(
+                pages.iter().flatten().any(|mark| mark.y < TOP),
+                "{what}: no page has a line at its top"
+            );
+        } else {
+            assert!(pages.len() >= 2, "{what}: the paragraph fits one page");
+        }
+    });
+}
+
+/// Gate (4), its second document: the keywords first, and text before the chapter.
+#[test]
+fn the_front_matter_in_the_other_order_stays() {
+    let text = format!("{TERMS}{SUMMARY}Before.\n\n# One\n\nBody [@k0] [@k1].\n");
+    what_a_look_sets_for_itself_stays("bibliography: r.bib\n", &text, |_, _, _| {});
+}
+
+/// Gate (4), its third document: a reference list with no numbers.
+#[test]
+fn an_author_date_reference_list_stays() {
+    what_a_look_sets_for_itself_stays(
+        "bibliography: r.bib\ncitations: author-date\n",
+        "# One\n\nBody [@k0] [@k1] [@k2].\n",
+        |_, _, _| {},
+    );
+}
+
+/// Gate (4), its fourth document: the first words after a title block or a title page.
+#[test]
+fn a_title_block_and_the_first_paragraph_stay() {
+    what_a_look_sets_for_itself_stays("", "Body.\n", |_, _, _| {});
 }

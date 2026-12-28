@@ -4,22 +4,46 @@
 // change to the parser or the emitter.
 //
 // The emitter names every argument on every call, so every bundled look takes
-// title, author, affiliation, columns, date, equations, figures, headings and
-// citations.
-// Every look also exports `divider`, `abstract`, `keywords` and `diagram`
-// beside `template`, the last three of which the emitter imports only for a
-// document that has one — separately, so a document may have any of them.
-// That is the contract a third look has to meet. `author` arrives as an array of
+// title, author, affiliation, columns, date, equations, figures, headings,
+// citations and paragraphs.
+// Every look also exports `divider`, `abstract`, `keywords`, `diagram` and
+// `checklist` beside `template`, the last four of which the emitter imports only for
+// a document that has one — separately, so a document may have any of them.
+// That is the contract every look has to meet. `author` arrives as an array of
 // `(name, markers)` dictionaries and `affiliation` as an array of strings, both
 // `none` where the document wrote the key out: what crosses is the relation
 // between the two lists, and every question of how one looks is answered below.
 // The defaults are the fallback for a hand-written call; core/src/frontmatter.rs
 // holds the ones a document actually gets.
 
-#let template(title: none, author: none, affiliation: none, columns: 1, date: none, equations: "plain", figures: "flat", headings: "plain", citations: "numeric", doc) = {
+#let template(title: none, author: none, affiliation: none, columns: 1, date: none, equations: "plain", figures: "flat", headings: "plain", citations: "numeric", paragraphs: "spaced", doc) = {
   set page(paper: "a4", margin: 2.5cm, columns: columns)
   set text(font: "Libertinus Serif", size: 10pt, lang: "en")
   set par(justify: true, leading: 0.65em)
+
+  // What parts two paragraphs. `spaced` is the gap above, and nothing here acts on
+  // it. Under `indented` a paragraph that follows a paragraph is set in instead, and
+  // stands one line of this look under the last.
+  //
+  // **A `show` rule and not a `set`, which is the whole of it.** Typst also takes the
+  // gap around a list, a block of code, a table and an equation, between the items of
+  // a loose list and between two references from the paragraph setting around them,
+  // and a plain `set par` would close all of those. This reaches the paragraph alone.
+  // A quote has a gap of its own, which neither form moves. The condition stands
+  // behind the rule, because a rule inside an `if` block ends with the block.
+  show par: set par(first-line-indent: 1.5em, spacing: 0.65em) if paragraphs == "indented"
+  // Code sets smaller, so its own gap is smaller too, and until its neighbour's closed
+  // the larger of the two counted. This is the text's gap, in points. Not `set block`:
+  // that would beat a heading's own space where code follows one. Known cost: two
+  // blocks of code with nothing between them stand a little further apart.
+  show raw.where(block: true): set par(spacing: 12pt) if paragraphs == "indented"
+  // A note is set in its own size and leading, which Typst makes 0.85em and 0.5em, so
+  // it takes both rules again in its own measure. They are the inner ones, and win.
+  show footnote.entry: it => {
+    show par: set par(spacing: 0.5em) if paragraphs == "indented"
+    show raw.where(block: true): set par(spacing: 10.8pt) if paragraphs == "indented"
+    it
+  }
 
   // Quotation marks reach the PDF verbatim. The emitter therefore does not
   // escape them, and this line is why.
@@ -111,7 +135,7 @@
   //
   // Beneath the figure is Typst's own default, and it is written out rather
   // than inherited: a look that owns the format owns the position with it, and
-  // the other bundled look answers this same question for itself.
+  // every other look answers this same question for itself.
   // What a figure's number says. The author asks for the scheme in the
   // frontmatter and this look builds it: `1.1`, the section then the figure,
   // off the heading counter the rule above keeps advancing. `flat` is Typst's
@@ -134,7 +158,7 @@
   // two images would touch. The emitter writes how many members there are and
   // never how far apart they sit — a `show` rule over an element it emits, the
   // way this look already reaches `raw` and `table.cell`, so nothing crosses
-  // the call contract. The other bundled look picks its own value.
+  // the call contract. Every other look picks its own value.
   show figure: set grid(gutter: 1em)
 
   // Where a listing sits. `figure` centres its body, which is what an image
@@ -177,7 +201,7 @@
   // The two `2em` are the same number in different units: the first resolves
   // against the size in effect on the code, the second against the size in
   // effect on the caption. They land on one edge here only because this look
-  // sizes both at 9pt. The contract a third look inherits is "the caption sits
+  // sizes both at 9pt. The contract every look inherits is "the caption sits
   // on the block's edge", not "both numbers are 2em" — a look that set
   // its captions smaller than its code would misalign the two silently, by
   // exactly the ratio.
@@ -202,7 +226,7 @@
   // document than the markdown wrote, which withdraws every anchor
   // `md_to_pdf_with_anchors` reports and breaks the desktop app's scroll sync
   // with nothing on the page to show for it. So this is styled text, set to the
-  // rhythm this look gives a heading without being one. The other bundled look
+  // rhythm this look gives a heading without being one. Every other look
   // picks its own size and spacing.
   show bibliography: it => {
     block(above: 1.4em, below: 0.8em, text(size: 1.2em, weight: "bold", "References"))

@@ -375,7 +375,7 @@ fn the_generated_source_carries_the_title_and_the_author() {
 fn absent_frontmatter_gets_every_default() {
     assert!(
         md_to_typst(BASIC_MD, &[]).unwrap().contains(
-            "template.with(title: none, author: none, affiliation: none, columns: 1, date: none, equations: \"plain\", figures: \"flat\", headings: \"plain\", citations: \"numeric\")"
+            "template.with(title: none, author: none, affiliation: none, columns: 1, date: none, equations: \"plain\", figures: \"flat\", headings: \"plain\", citations: \"numeric\", paragraphs: \"spaced\")"
         ),
         "the defaults did not reach the template call"
     );
@@ -1881,7 +1881,7 @@ fn a_template_name_outside_the_set_is_an_error_that_lists_the_names() {
 
 /// Every bundled look meets the call contract the emitter writes.
 ///
-/// `header` names all nine arguments on every call, and imports two of the
+/// `header` names all ten arguments on every call, and imports two of the
 /// four exported names on every document, the third on a document that opened
 /// an abstract and the fourth on one that opened a keywords block, so a look
 /// missing one would fail the compile with an error naming neither the document
@@ -1892,8 +1892,8 @@ fn a_template_name_outside_the_set_is_an_error_that_lists_the_names() {
 /// of their own**, where a caption, a gutter and a listing's inset each took
 /// one: those are `show` rules crossing no argument, and these are names the
 /// import line names. Neither is a parameter — the call stood at eight from
-/// `mpdf-001` Phase 11 until `citations` made it nine in `mpdf-007` Phase 5,
-/// and both front-matter blocks crossed as exported names rather than moving
+/// `mpdf-001` Phase 11 until `citations` made it nine in `mpdf-007` Phase 5 and
+/// `paragraphs` ten in `mpdf-001` Phase 21, and both front-matter blocks crossed as exported names rather than moving
 /// it — and what a label looks like, and whether a look sets one at all, is
 /// each look's own call, which is why the words `Abstract` and `Keywords` are
 /// deliberately not needles.
@@ -1937,6 +1937,12 @@ fn a_template_name_outside_the_set_is_an_error_that_lists_the_names() {
 /// `auto` would render the default's page, and the hash is what holds that,
 /// not a string.
 ///
+/// `paragraphs` brings its own pair on the same precedent: the comparison
+/// `paragraphs == "indented"`, because the bare word stands in every look's comments
+/// already and would prove nothing, and `first-line-indent`, the one thing the value
+/// asks for that no look sets otherwise. How far in, and what gap closes, is held on
+/// the page by `core/src/page_tests.rs`.
+///
 /// `checklist` brings its own pair on the same precedent, and the second is
 /// `checked` — the field a look must read to tell a ticked task from an open
 /// one, since a look that took the item and drew one box for both would satisfy
@@ -1973,6 +1979,8 @@ fn every_bundled_template_meets_the_call_contract() {
             "int(headings)",
             "citations",
             "harvard-cite-them-right",
+            "paragraphs == \"indented\"",
+            "first-line-indent",
         ] {
             assert!(source.contains(needle), "{file} does not carry `{needle}`");
         }
@@ -4187,7 +4195,7 @@ fn a_citation_inside_a_footnote_definition_cites() {
 fn author_date_fixture_matches_its_golden_file() {
     assert_eq!(md_to_typst(AUTHOR_DATE_MD, &[]).unwrap(), AUTHOR_DATE_TYP);
     for needle in [
-        "headings: \"plain\", citations: \"author-date\")\n",
+        "headings: \"plain\", citations: \"author-date\", paragraphs: \"spaced\")\n",
         r#"#cite(label("two"), form: "prose")"#,
         r#"#cite(label("one"), form: "year")"#,
         r#"#cite(label("three"))#cite(label("one"))"#,

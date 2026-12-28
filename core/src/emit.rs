@@ -3730,7 +3730,7 @@ fn align_name(align: &Alignment) -> &'static str {
 ///
 /// Every argument is named on every call, including the ones the frontmatter
 /// left out, so that same output shows the layout the document actually gets.
-/// A bundled look therefore accepts all nine, and one missing an argument
+/// A bundled look therefore accepts all ten, and one missing an argument
 /// would fail the compile with an error naming neither the document nor the
 /// key.
 ///
@@ -3743,7 +3743,7 @@ fn align_name(align: &Alignment) -> &'static str {
 /// because every look guards the whole title block on the keys being `none` and
 /// an empty array is not.
 ///
-/// `equations`, `figures`, `headings` and `citations` cross as Typst strings
+/// `equations`, `figures`, `headings`, `citations` and `paragraphs` cross as Typst strings
 /// rather than through `typst_string_or_none`: the schema resolves each to a
 /// name on every document, so the `none` arm would be dead, and a bare `plain`
 /// reaching the call unquoted fails the compile with `unknown variable: plain`
@@ -3755,7 +3755,8 @@ fn align_name(align: &Alignment) -> &'static str {
 /// it stands in, and how deep the numbers go, is the look's own. `citations`
 /// crosses on the same rule as the scheme's name and never as a style's: the
 /// look maps `author-date` to one of Typst's bundled styles, so no style name
-/// reaches this file either.
+/// reaches this file either. `paragraphs` crosses the same way, and how far a
+/// first line is set in is the look's.
 fn header(
     front: &Frontmatter,
     math: bool,
@@ -3789,7 +3790,7 @@ fn header(
     format!(
         "#import \"{}\": {exports}\n\
          {prelude}\
-         #show: template.with(title: {}, author: {}, affiliation: {}, columns: {}, date: {}, equations: {}, figures: {}, headings: {}, citations: {})\n",
+         #show: template.with(title: {}, author: {}, affiliation: {}, columns: {}, date: {}, equations: {}, figures: {}, headings: {}, citations: {}, paragraphs: {})\n",
         front.template.file(),
         typst_string_or_none(front.title.as_deref()),
         typst_authors_or_none(front.author.as_ref()),
@@ -3800,6 +3801,7 @@ fn header(
         typst_string(front.figures.name()),
         typst_string(front.headings.name()),
         typst_string(front.citations.name()),
+        typst_string(front.paragraphs.name()),
     )
 }
 
@@ -3876,7 +3878,8 @@ fn typst_array(written: &[String]) -> String {
 /// mode interprets; a string literal interprets only `\` and `"`, and escaping
 /// the markup set inside one would put the backslashes into the PDF. Two kinds
 /// of thing travel this way: the frontmatter's own strings — the title, the
-/// author, the date and the `equations`, `figures` and `headings` names — the
+/// author, the date and the `equations`, `figures`, `headings`, `citations` and
+/// `paragraphs` names — the
 /// content of every `#raw` call the walk writes, for inline code and for code
 /// blocks alike, and the two a citation needs, the key inside `label(…)` and
 /// the bibliography's own path.

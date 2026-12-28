@@ -3,9 +3,9 @@
 // does, and the parser and the emitter know nothing about either.
 //
 // The emitter names every argument on every call, so this file takes the same
-// nine the article look takes, and exports the same five names beside it:
-// `template`, `divider`, the `abstract` and `keywords` a document that opened
-// one of them gets, and the `diagram` a `mermaid` fence becomes. `author`
+// ten the article look takes, and exports the same six names: `template`,
+// `divider`, the `abstract` and `keywords` a document that opened one of them gets,
+// the `diagram` a `mermaid` fence becomes and the `checklist` a task list does. `author`
 // arrives as an array of `(name, markers)` dictionaries and `affiliation` an
 // array of strings, the relation between the two crossing as structure and
 // every question of how it looks answered here. It sets almost no fixed text of
@@ -26,7 +26,7 @@
 
 // `divider` is defined above because a Typst closure captures the scope it is
 // written in. The masthead calls it, so it has to exist by this line.
-#let template(title: none, author: none, affiliation: none, columns: 1, date: none, equations: "plain", figures: "flat", headings: "plain", citations: "numeric", doc) = {
+#let template(title: none, author: none, affiliation: none, columns: 1, date: none, equations: "plain", figures: "flat", headings: "plain", citations: "numeric", paragraphs: "spaced", doc) = {
   // A press release runs in one column by convention, and the frontmatter
   // resolves the count to 1 where the document left the key out. An author who
   // writes `columns: 2` still gets two.
@@ -37,6 +37,30 @@
   // and further apart than the article's, which is what a single wide column
   // needs to stay readable.
   set par(justify: false, leading: 0.8em, spacing: 1.1em)
+
+  // What parts two paragraphs. `spaced` is the gap above, and nothing here acts on
+  // it. Under `indented` a paragraph that follows a paragraph is set in instead, and
+  // stands one line of this look under the last.
+  //
+  // **A `show` rule and not a `set`, which is the whole of it.** Typst also takes the
+  // gap around a list, a block of code, a table and an equation, between the items of
+  // a loose list and between two references from the paragraph setting around them,
+  // and a plain `set par` would close all of those. This reaches the paragraph alone.
+  // A quote has a gap of its own, which neither form moves. The condition stands
+  // behind the rule, because a rule inside an `if` block ends with the block.
+  show par: set par(first-line-indent: 1.5em, spacing: 0.8em) if paragraphs == "indented"
+  // Code sets smaller, so its own gap is smaller too, and until its neighbour's closed
+  // the larger of the two counted. This is the text's gap, in points. Not `set block`:
+  // that would beat a heading's own space where code follows one. Known cost: two
+  // blocks of code with nothing between them stand a little further apart.
+  show raw.where(block: true): set par(spacing: 12.1pt) if paragraphs == "indented"
+  // A note is set in its own size and leading, which Typst makes 0.85em and 0.5em, so
+  // it takes both rules again in its own measure. They are the inner ones, and win.
+  show footnote.entry: it => {
+    show par: set par(spacing: 0.5em) if paragraphs == "indented"
+    show raw.where(block: true): set par(spacing: 10.45pt) if paragraphs == "indented"
+    it
+  }
 
   // Quotation marks reach the PDF verbatim, as they do in the article look.
   set smartquote(enabled: false)
@@ -164,13 +188,13 @@
   // The two `2em` are the same number in different units: the first resolves
   // against the size in effect on the code, the second against the size in
   // effect on the caption. They land on one edge here only because this look
-  // sizes both at 9.5pt. The contract a third look inherits is "the caption
+  // sizes both at 9.5pt. The contract every look inherits is "the caption
   // sits on the block's edge", not "both numbers are 2em".
   show figure.caption.where(kind: raw): it => pad(left: 2em, it)
 
   // The scheme the marks follow, answered as the article look answers it and
   // reaching the same style: Harvard cite-them-right under `author-date`, on
-  // the precedent that both looks write `(1)` for `equations`, and `ieee` by
+  // the precedent that every look writes `(1)` for `equations`, and `ieee` by
   // name under `numeric`, which is Typst's own default and therefore the page a
   // press release has always had. The condition sits inside the argument
   // because a `set` inside a scoped `if` dies with the block.

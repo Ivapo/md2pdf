@@ -1,5 +1,5 @@
 #import "template.typ": template, divider
-#show: template.with(title: "Footnotes", author: ((name: "Iva Po", markers: ()),), affiliation: none, columns: 1, date: none, equations: "plain", figures: "flat", headings: "plain", citations: "numeric")
+#show: template.with(title: "Footnotes", author: ((name: "Iva Po", markers: ()),), affiliation: none, columns: 1, date: none, equations: "plain", figures: "flat", headings: "plain", citations: "numeric", paragraphs: "spaced")
 
 = Footnotes
 

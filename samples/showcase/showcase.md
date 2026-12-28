@@ -9,6 +9,7 @@ equations: numbered
 figures: sectioned
 headings: 2
 citations: author-date
+paragraphs: spaced
 bibliography: refs.bib
 ---
 
@@ -44,9 +45,9 @@ this folder reaches outside it — the bibliography sits beside this file and th
 four figures beside the sections that draw them, which is the only shape a path
 may take. A document and the files it names travel as one folder.
 
-## The frontmatter, all eleven keys
+## The frontmatter, all twelve keys
 
-The block at the top of this file carries every key there is, and all eleven
+The block at the top of this file carries every key there is, and all twelve
 are optional. Delete the whole block and the PDF still compiles: it arrives with no
 title block, one column, no numbers on anything, and no reference list.
 
@@ -86,10 +87,15 @@ citations section reads the way it does. Leave the key out and you get
 the marks were cited. Which author-date style that is belongs to the look, and
 the key never names one.
 
-You say *whether* in all five cases, and for `headings` you say *how deep* as
+`paragraphs: spaced` keeps the gap between two paragraphs that you see on this
+page, and it is what you get without the key. Write `indented` and convert again:
+the gap closes, and a paragraph that follows another begins with its first line
+set in, as in a printed book.
+
+You say *whether* in all six cases, and for `headings` you say *how deep* as
 well: there is no `headings: numbered`, because a depth is the part a yes-or-no
 key cannot say. The look says *how*: what a number looks like, what word stands
-before it, and what punctuation follows.
+before it, what punctuation follows, and how far a first line is set in.
 
 ## Several files, and the marker that joins them
 

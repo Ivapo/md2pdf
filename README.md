@@ -43,7 +43,7 @@ and its own bundle.
 Locally, **`samples/showcase/` is one document that uses every construct in the dialect** —
 every inline and block form, the abstract it opens with and the keywords beside it, captions,
 groups, names and cross-references, both forms of math, a diagram, footnotes, and citations
-against the fake bibliography beside it, under all eleven frontmatter keys, and written across six files
+against the fake bibliography beside it, under all twelve frontmatter keys, and written across six files
 because that is a construct too. It is the fastest way to see the whole surface set on a page:
 
 ```console
@@ -819,7 +819,7 @@ bibliography that does not parse, and one whose extension is neither `.yml`, `.y
 
 ## Frontmatter
 
-A leading `---` block controls the layout. It takes eleven keys, all optional:
+A leading `---` block controls the layout. It takes twelve keys, all optional:
 
 ```markdown
 ---
@@ -833,6 +833,7 @@ equations: numbered         # numbered or plain
 figures: sectioned          # sectioned or flat
 headings: 2                 # plain, or a depth from 1 to 6
 citations: author-date      # numeric or author-date
+paragraphs: indented        # spaced or indented
 bibliography: refs.yml      # a Hayagriva .yml/.yaml or BibLaTeX .bib file
 ---
 ```
@@ -910,13 +911,22 @@ is the default, so a file that says nothing gets the `[1]` it always did, with t
 cited order. You say *whether* the marks name their authors; the look says *how* — which
 author-date style answers, and every bundled look answers with Harvard cite-them-right.
 
+`paragraphs: indented` parts two paragraphs as a printed book does: the first line is set in
+and the gap above it closes, so the lines of a page run on evenly. Only a paragraph that
+follows a paragraph is set in. One that comes after a heading, a list, a quote, code, a table,
+an equation, an image or a rule begins at the margin, and so does the first one of the
+document. It holds inside a quote, a list item, a footnote and the abstract too. Everything
+else keeps its distance, but for two blocks of code with nothing between them, which stand
+under 2pt further apart. `spaced` is the default, so a file that says nothing keeps the gap it
+always had. You say *whether*; the look says *how far* in.
+
 Without `title`, `author`, `affiliation` and `date` together, the PDF gets no title block,
 and `book`, `novel` and `thesis` set no title page.
 Without the frontmatter altogether, it gets every default.
 
-A key outside the eleven, a `columns` value other than `1` or `2`, or a `template`,
-`equations`, `figures`, `headings` or `citations` value outside its set, is an error that
-names the key and its line:
+A key outside the twelve, a `columns` value other than `1` or `2`, or a `template`,
+`equations`, `figures`, `headings`, `citations` or `paragraphs` value outside its set, is an
+error that names the key and its line:
 
 ```console
 $ md2pdf paper.md
@@ -942,14 +952,14 @@ those files to change how its look reads. The parser and the emitter do not need
 A new look is a new `.typ` file plus one name in `core/src/frontmatter.rs`. It has one
 contract to meet: export `template`, `divider`, `abstract`, `keywords`, `diagram` and
 `checklist`, and let `template` take `title`, `author`, `affiliation`, `columns`, `date`,
-`equations`, `figures`, `headings` and `citations` before its trailing document argument.
-`md2pdf` names all nine on every call, and imports `abstract`, `keywords`, `diagram` and
+`equations`, `figures`, `headings`, `citations` and `paragraphs` before its trailing document
+argument. `md2pdf` names all ten on every call, and imports `abstract`, `keywords`, `diagram` and
 `checklist` separately, each for a document that has one.
 
 **A look for a document in chapters has less to write.** It imports all but `template` from
 `chapters.typ`, and draws a title page, a chapter opening, a running line and what stands
 over the abstract, for which `chapters.typ` has a small centred name ready, `small-name`. It
-hands those four over in one dictionary, and `chapters.typ` takes the nine arguments and does
+hands those four over in one dictionary, and `chapters.typ` takes the ten arguments and does
 the rest.
 
 `author` arrives as an
@@ -966,8 +976,8 @@ names beside `divider`, not arguments, and `checklist` is the sixth. `diagram` i
 fifth, and the one place a caption crosses into a look: whether a diagram floats across the page depends on its width against
 the page, so the look builds that figure itself, around the caption and the name it is
 handed. An argument is added only where the *author* has something to ask for, which is
-what `equations`, `figures`, `headings` and `citations` are: the four questions a look cannot
-answer on its own, because the answer is a fact about the document rather than about the
+what `equations`, `figures`, `headings`, `citations` and `paragraphs` are: the five questions a
+look cannot answer on its own, because the answer is a fact about the document rather than about the
 house style.
 
 ## Licence

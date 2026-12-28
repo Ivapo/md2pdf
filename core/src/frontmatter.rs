@@ -1,11 +1,11 @@
 //! Parses the leading YAML frontmatter block.
 //!
-//! The schema is eleven keys, so this is a hand-written parser over a documented
+//! The schema is twelve keys, so this is a hand-written parser over a documented
 //! YAML subset rather than a dependency. It follows the same policy the emitter
 //! applies to markdown: anything outside the subset is an error that names the
 //! offending key and its line, never a guess.
 //!
-//! Two of the eleven take a *list*, and the parser refusing an indented line is why
+//! Two of the twelve take a *list*, and the parser refusing an indented line is why
 //! they take it inside one: a list is a `;`-separated value rather than YAML's
 //! own nesting.
 
@@ -264,6 +264,41 @@ impl Citations {
     }
 }
 
+/// How a document sets its paragraphs apart.
+///
+/// A name against a closed set, on `Equations`' shape and for its reason: the
+/// author decides *whether* a gap or an indent parts two paragraphs, and the look
+/// decides *how much* of either. Both names say what a reader sees, and neither
+/// is a Typst parameter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Paragraphs {
+    Spaced,
+    Indented,
+}
+
+impl Paragraphs {
+    /// Every accepted name. The default sits first, as `Equations::ALL`'s does.
+    pub const ALL: [Paragraphs; 2] = [Paragraphs::Spaced, Paragraphs::Indented];
+
+    /// The name a document writes in the `paragraphs` key, and the string the
+    /// emitter hands the look.
+    pub fn name(self) -> &'static str {
+        match self {
+            Paragraphs::Spaced => "spaced",
+            Paragraphs::Indented => "indented",
+        }
+    }
+
+    fn from_name(name: &str) -> Option<Self> {
+        Paragraphs::ALL.into_iter().find(|p| p.name() == name)
+    }
+
+    /// The accepted names, for the error a name outside the set raises.
+    fn names() -> String {
+        Paragraphs::ALL.map(Paragraphs::name).join(" or ")
+    }
+}
+
 /// One author, and the affiliations they belong to.
 ///
 /// The markers ride the name because nothing else in a flat schema carries the
@@ -316,6 +351,8 @@ pub(crate) struct Frontmatter {
     /// The scheme the citation marks follow, resolved to a name on every
     /// document as the three numbering keys above are.
     pub citations: Citations,
+    /// What parts two paragraphs, a gap or an indent.
+    pub paragraphs: Paragraphs,
     /// The bibliography file this document names, with the line that named it.
     ///
     /// The only key that names a *file*, which is why it alone carries a line:
@@ -344,9 +381,9 @@ impl Default for Frontmatter {
     ///
     /// `equations` defaults to the name that numbers nothing, `figures` to the
     /// name that sections nothing, `headings` to the name that numbers no
-    /// heading, and `citations` to the numeric marks Typst draws on its own, so
-    /// a document written before any of the four existed compiles to the same
-    /// page it always did.
+    /// heading, `citations` to the numeric marks Typst draws on its own, and
+    /// `paragraphs` to the gap every look sets, so a document written before any
+    /// of the five existed compiles to the same page it always did.
     fn default() -> Self {
         Self {
             title: None,
@@ -359,6 +396,7 @@ impl Default for Frontmatter {
             figures: Figures::Flat,
             headings: Headings::Plain,
             citations: Citations::Numeric,
+            paragraphs: Paragraphs::Spaced,
             bibliography: None,
         }
     }
@@ -494,6 +532,18 @@ pub(crate) fn parse(block: &str, first_line: usize) -> Result<Frontmatter> {
                     ));
                 };
                 out.citations = citations;
+            }
+            "paragraphs" => {
+                let Some(paragraphs) = Paragraphs::from_name(value) else {
+                    return Err(problem(
+                        line,
+                        format!(
+                            "key 'paragraphs' takes {}, not '{value}'",
+                            Paragraphs::names()
+                        ),
+                    ));
+                };
+                out.paragraphs = paragraphs;
             }
             // The one key that names a file. Its value takes the shape rule
             // every path in this dialect takes — a document and the files it
@@ -826,6 +876,42 @@ mod tests {
                 assert!(problem.contains("equations"), "problem was: {problem}");
                 assert!(problem.contains("plain"), "problem was: {problem}");
                 assert!(problem.contains("numbered"), "problem was: {problem}");
+            }
+            other => panic!("expected a Frontmatter error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn both_paragraph_names_parse() {
+        for (name, paragraphs) in [
+            ("spaced", Paragraphs::Spaced),
+            ("indented", Paragraphs::Indented),
+        ] {
+            let out = parse(&format!("paragraphs: {name}\n"), 2).unwrap();
+            assert_eq!(out.paragraphs, paragraphs);
+        }
+    }
+
+    /// A document that leaves the key out keeps the gap every look sets.
+    #[test]
+    fn an_absent_paragraphs_key_leaves_them_spaced() {
+        assert_eq!(
+            parse("title: A\n", 2).unwrap().paragraphs,
+            Paragraphs::Spaced
+        );
+    }
+
+    /// A name outside the set names the key and its line and lists both names, as
+    /// `equations` does.
+    #[test]
+    fn a_paragraphs_name_outside_the_set_lists_the_names_it_accepts() {
+        match parse("title: A\nparagraphs: indent\n", 2) {
+            Err(Error::Frontmatter { location, problem }) => {
+                assert_eq!(location.line, 3);
+                assert_eq!(
+                    problem,
+                    "key 'paragraphs' takes spaced or indented, not 'indent'"
+                );
             }
             other => panic!("expected a Frontmatter error, got {other:?}"),
         }
