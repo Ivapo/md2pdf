@@ -36,12 +36,13 @@ covers: >
   it compiles against, the diagram a `mermaid` fence becomes and the rule that sizes it,
   the bundled looks and the call contract they meet, the equation numbering
   the author asks for and the look formats, the figure numbering a document may
-  section by, the depth a document numbers its headings to, the several authors one
+  section by, the depth a document numbers its headings to, what sets its paragraphs
+  apart, the several authors one
   key carries and the affiliation each of their markers points at, the heading anchors a
   compile reports,
   the Typst world and its bundled fonts, the CLI contract, and the fetch the CLI makes when
   asked and the guards it keeps
-max_lines: 1469
+max_lines: 1498
 generated: 2026-09-04
 ---
 
@@ -966,15 +967,16 @@ marks and the list take the one rule. Under `numeric` the forms still render —
 
 ## The frontmatter
 
-Eleven keys, all optional: `title`, a string; `author` and `affiliation`, lists; `date`, a
+Twelve keys, all optional: `title`, a string; `author` and `affiliation`, lists; `date`, a
 free string the template typesets verbatim; `columns`, `1` or `2`; `template`, the look,
 `article`, `press-release`, `book`, `novel` or `thesis`; `equations`, `plain` or `numbered`;
 `figures`, `flat` or `sectioned`; `headings`, `plain` or a depth `1`–`6`; `citations`, `numeric` or
-`author-date`; and `bibliography`, a path. An absent
+`author-date`; `paragraphs`, `spaced` or `indented`; and `bibliography`, a path. An absent
 block is valid, and `core/src/frontmatter.rs:Frontmatter::default` gives the article look,
 no title block, no author, no affiliation, no date, one column, no equation numbers, flat
-figure numbers, unnumbered headings, numeric citation marks and no bibliography. Ten reach
-the look: `core/src/emit.rs:header` always names all nine arguments and the selected file.
+figure numbers, unnumbered headings, numeric citation marks, spaced paragraphs and no
+bibliography. Eleven reach the look: `core/src/emit.rs:header` always names all ten arguments
+and the selected file.
 
 `author` and `affiliation` are lists inside one line, because `core/src/frontmatter.rs:parse`
 refuses an indented line outright and a YAML list is therefore not available.
@@ -1033,17 +1035,17 @@ naming the key and the line. `core/src/frontmatter.rs:parse` holds no
 applies to it unchanged — `bibliography: figures/../refs.bib` is accepted and
 `bibliography: ../refs.bib` is not.
 
-`equations`, `figures`, `headings` and `citations` are names against closed sets rather than
-booleans, and `core/src/frontmatter.rs:Equations::from_name`, `Figures::from_name`,
-`Headings::from_name` and `Citations::from_name` each resolve one exactly as
+`equations`, `figures`, `headings`, `citations` and `paragraphs` are names against closed sets
+rather than booleans, and `core/src/frontmatter.rs:Equations::from_name`, `Figures::from_name`,
+`Headings::from_name`, `Citations::from_name` and `Paragraphs::from_name` each resolve one exactly as
 `Template::from_name` resolves the look.
 The closed set is what makes a further scheme of the *same* question a new name rather than
 a further key — a per-chapter figure restart without a prefix is `figures`' third name and
 not a key of its own. A key is added where the question is different: `headings` asks
 how deep the *headings* number, which no name of `figures` could say.
 The author decides whether a document numbers its display equations, whether a figure
-number carries its section and how deep its headings number; the look decides what each
-looks like and where it sits.
+number carries its section, how deep its headings number and whether a gap or an indent parts
+two paragraphs; the look decides what each looks like and where it sits.
 
 `headings` is the one key whose set is not two names. Its value is the deepest level that
 carries a number, `1` through `6`, and `plain` is the default — a depth rather than a
@@ -1076,9 +1078,9 @@ key is reported before any later construct error.
 That parser is hand-written over a documented YAML subset, not a dependency, and applies
 the dialect's policy: one `key: value` scalar per line, blank and `#` comment lines
 skipped, one pair of quotes stripped. Nesting, a missing colon, an unknown key, a repeated
-key, any other `columns` value, and a `template` or `equations` name outside its set are
-`Error::Frontmatter`, naming the key and the line. Both name errors list the names they
-accept.
+key, any other `columns` value, and a name outside its set for any of the six keys that take one are
+`Error::Frontmatter`, naming the key and the line. A name error lists the names the key
+accepts.
 
 ## The escape rule
 
@@ -1155,22 +1157,23 @@ the line at the top, goes through `bare`, which drops its footnotes and citation
 
 Every look exports `template`, `divider`, `abstract`, `keywords`, `diagram` and `checklist`,
 and its `template` takes `title`, `author`, `affiliation`, `columns`, `date`, `equations`,
-`figures`, `headings` and `citations` before the trailing `doc`. That is the contract, because
-`core/src/emit.rs:header` names all nine on every call and imports the first two names on every
+`figures`, `headings`, `citations` and `paragraphs` before the trailing `doc`. That is the
+contract, because `core/src/emit.rs:header` names all ten on every call and imports the first two names on every
 document, the third on one that opened an abstract, the fourth on one that opened a keywords
 block, the fifth on one that drew a diagram and the sixth on one that wrote a task list —
 including one only a cited footnote definition carries, since that flag crosses back on the
 math flag's path; a look missing one would fail the compile with an error naming neither the
-document nor the key. **The export list is six and the call is nine** — both front-matter
+document nor the key. **The export list is six and the call is ten** — both front-matter
 blocks, the diagram and the task list cross as functions beside `divider` rather than as
 arguments, and the call stood at eight from `mpdf-001` Phase 11 until `citations` made it nine
-in `mpdf-007` Phase 5. No golden file pins it, so a test in `core/tests/golden_test.rs` reads
+in `mpdf-007` Phase 5 and `paragraphs` ten in `mpdf-001` Phase 21. No golden file pins it, so a test in `core/tests/golden_test.rs` reads
 each look's source — a chapter look's together with `chapters.typ` — and asserts it — one needle per
 exported name; two needles for `equations`, the parameter and `math.equation`; two for
 `figures`, the parameter and `counter(figure.where(kind:`; two for `headings`, the parameter
 and `int(headings)`; two for `affiliation`, the parameter and `super(`; and two for
 `citations`, the parameter and `harvard-cite-them-right`, the style name only a look that maps
-the scheme can carry; and two for `checklist`, the export and `checked`, the field a look must
+the scheme can carry; two for `paragraphs`, the comparison `paragraphs == "indented"` — the bare
+word is in every look's comments — and `first-line-indent`; and two for `checklist`, the export and `checked`, the field a look must
 read to tell a ticked task from an open one — knowingly weaker than `super(`, since it names a
 field read rather than a call made, and no call is common to every way of drawing a tick —
 because the parameter alone is satisfied by a look that takes it and ignores it. `headings`'
@@ -1247,6 +1250,33 @@ the trees either side of the phase rather than asserted in-suite: `header` write
 a sibling of `the_two_forms_of_the_default_compile_to_the_same_bytes` could only catch a
 wrong default in `frontmatter.rs`. The same instrument held `citations`: the two citation
 fixtures, one per look, hash identically either side of `mpdf-007` Phase 5.
+
+**`paragraphs` is answered by three rules per look**, in `template.typ`, `press-release.typ` and
+`chapters.typ`, each with its condition behind it, `show par: set par(…) if paragraphs ==
+"indented"`, so that under `spaced` nothing is set:
+
+| | article | press release | `chapters.typ` |
+| --- | --- | --- | --- |
+| `show par: set par(first-line-indent: 1.5em, spacing: …)` | 0.65em | 0.8em | 0.7em |
+| `show raw.where(block: true): set par(spacing: …)` | 12pt | 12.1pt | 12.65pt |
+| in `show footnote.entry`, the first with `spacing` alone | 0.5em | 0.5em | 0.5em |
+| in the same, the second | 10.8pt | 10.45pt | 10.75pt |
+
+The first closes the gap to the look's own leading. It is a `show` rule and not a `set` because
+Typst takes the gap around a list, a block of code, a table and an equation, between the items of
+a loose list and between two references from the paragraph setting around them, and a plain
+`set par` closes all of those; a quote has a gap of its own that neither form moves. The second
+gives code back the text's gap: code sets smaller, so its own is smaller, and the larger of two
+neighbours counts. The third is there because a note is set in its own size and leading. **Known
+cost: two blocks of code with nothing between them stand further apart** under `indented`, by
+1.2pt, 1.65pt and 1.72pt, and in a note by 1.46pt in the chapter looks alone.
+
+What is set in is a paragraph that follows a paragraph, by Typst's own rule, and that holds inside
+a quote, an abstract, a list item, a task and a note, each at its own size. What follows anything
+else begins at the margin, the words after a display equation inside a paragraph among them. **A
+diagram that floats is not between the two paragraphs around it**, so the second is set in. Tests
+in `core/src/page_tests.rs` compile each kind of block between paragraphs under both values, in
+every look at one and two columns, and compare every mark on the page.
 
 A caption crosses no argument at all, and neither does a group — **with one exception, a
 diagram's**. Whether a figure floats is set when it is built, through `placement` and

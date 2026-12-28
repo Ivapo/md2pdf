@@ -2,6 +2,54 @@
 
 Append-only. One heading per round, newest first.
 
+### Implementation note — Phase 21 — 2026-12-28 — the gate held, and every prediction with it
+
+**The gate.** Case (1) is the suite and a script: 36 goldens, each changed on its `#show` line alone, and
+each the old file again without the new argument. Cases (2) to (4) are 17 tests in
+`core/src/page_tests.rs`: ten for case (2), one for each look at one and at two columns, so that they
+run side by side; three for case (3) and four for case (4), one for each document. They pair the
+marks of the two values in the order the frames hold them and not by position, since two marks on
+one baseline may sort either way. Case (6) is three tests in `core/src/frontmatter.rs` and the two needles.
+
+**Added to what the review's script asked:** the floating diagram of case (3), which the script did not
+have; that the first paragraph after an abstract begins at the margin; that the page number stays; and that the
+drawing really floats where the phase says it does.
+
+**Case (5), measured**, the build at `16e4816` against the build of this phase's code, in two trees with a
+target directory each, over the text at `16e4816`. The old build refused the key under every look with
+*unknown key 'paragraphs'* and the new one accepted it. 88 files, 167 runs, 136 PDFs and 31 refusals on each
+side, and the six runs of `samples/book/book.md`: all 173 agree, byte for byte or word for word. The one stand-in image
+was `fig#2.png`. `git diff` names none of `book.typ`, `novel.typ` and `thesis.typ`.
+
+**The looks made wrong on purpose**, run against the finished tests in a copy with a switch that loads a look
+from a folder. The right looks pass through the same switch. Fourteen the review
+had made and two made now all fail, each in the case it is about: no rule for notes and a plain `set` inside the note
+in the note of case (3) alone, the keywords as a paragraph and the setting closed at the reference list in case (4)
+alone, and the rest in case (2) and beyond. One more of the review's, an opening that asks for the indent in a
+`context`, passes, because a `show par` rule does not reach there and it draws the right page. **So two were made that do move
+the text under a chapter's opening in `book`**: one with 0.5cm for 0.7cm under its line, by 5.67pt, and one
+with the space under a `#` closed, by 2.2pt. Both fail case (4) and nothing else.
+
+**Case (7), by eye and by position.** The six PDFs with the key, 66 pages, each beside the one without: 7, 10,
+14, 14 and 14 pages of `samples/book/book.md` in the five looks and 7 of the showcase, against 8, 10, 14, 14, 14 and 7. A
+paragraph that follows one is set in with no gap above it, nothing else has closed up, and nothing overlaps, is cut or
+stands further out than it does without the key. Every distance between two lines that both PDFs of a pair hold on one page was compared
+as well: only those between two paragraphs differ. The showcase has a page more than in the review, because its text now describes the key.
+
+**Predictions.** All three hold. The suite goes from 344 passed to 364: the 17 tests above and three for the
+key. It takes 45 seconds of test time where it took 40, each run on its own.
+
+**What differs from the rules the review measured.** Not one value. In `chapters.typ` rule (c) stands beside
+`show footnote.entry: within`, where the phase puts it, and the comment says that a quote has a gap of its own.
+
+**The showcase says *whether* in six cases, not five.** Neither the sweep nor the phase named that sentence. It counts
+the keys that section describes, `bibliography` among them.
+
+**Seen and left alone, neither of them this phase's.** The emitter loses a semicolon written straight after inline
+code, emphasis, strong emphasis, struck text or a link: `` `2`; `` becomes `#raw("2");`, and Typst takes the `;` as the
+end of the call. The showcase prints *1 or 2 leave it out*, with the key and without. And the article's *References*
+does not hold on to its list, so it can stand alone at the foot of a page, as it does in the showcase under `indented`.
+
 ### Round 2 — Phase 21 only — 2026-12-27 — the same generalist, resumed with the author's changelog — **READY (converged)**
 
 Verdict: `READY`, zero blocking. Phase 21's `reviewed` is set to 2026-12-27. A confirming

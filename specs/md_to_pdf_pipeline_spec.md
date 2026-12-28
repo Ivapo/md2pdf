@@ -5,7 +5,7 @@ note: >
   The core .md → .pdf pipeline: pulldown-cmark parses, a hand-written emitter maps
   events to Typst markup, and embedded Typst compiles the PDF, behind a CLI.
 status: accepted
-last_updated: 2026-12-27
+last_updated: 2026-12-28
 
 phases:
   - name: "Phase 1 — end-to-end pipeline behind a CLI"
@@ -110,7 +110,7 @@ phases:
     by: null
   - name: "Phase 21 — how paragraphs are set apart"
     reviewed: 2026-12-27
-    shipped: null
+    shipped: 2026-12-28
     cut: null
     by: null
   - name: "Phase 22 — the contents page"
