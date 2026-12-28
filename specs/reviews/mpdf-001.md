@@ -38,6 +38,9 @@ at two columns and with `headings: plain`, and 15, 13 and 15 in each of the two 
 column at two, and as the values say. Each of its 21 lines prints the page its title stands on. Nothing overlaps or is
 cut. What passes the right margin is a stop, a comma, a colon or a hyphen that Typst hangs there, by 2.04pt at most, as in Phase 20.
 
+**Accepted by the author.** They looked at the nine PDFs of case (9) on
+2026-12-28 and accepted them.
+
 **Predictions.** All four hold. The fourth was measured at 100 dpi against the pages the author chose from: the same pixels
 in all five. The suite goes from 364 passed to 378.
 
