@@ -3261,6 +3261,126 @@ fn each_name_refusal_names_the_authors_line() {
     }
 }
 
+/// A name has one place: the end of its caption, in plain text. The caption's
+/// text alone ends with the group in each of these and the caption itself does
+/// not, and until 2026-12-29 each stopped the converter with a panic.
+///
+/// The line is the caption's own, as it is for every name a caption carries. A
+/// named figure stands above each, so it is never the first caption's.
+#[test]
+fn a_name_that_is_not_plain_text_at_the_end_of_its_caption_is_an_error() {
+    let image = "![alt](dot.png)\n\n";
+    let first = format!("{image}: The first. {{#fig:one}}\n\n");
+
+    for (body, line) in [
+        // Markup around the caption, its last words, or the name.
+        (format!("{image}: **A caption {{#fig:a}}**"), 7),
+        (format!("{image}: A **caption {{#fig:a}}**"), 7),
+        (format!("{image}: A caption **{{#fig:a}}**"), 7),
+        (format!("{image}: **{{#fig:a}}**"), 7),
+        (format!("{image}: *A caption {{#fig:a}}*"), 7),
+        (format!("{image}: ~~A caption {{#fig:a}}~~"), 7),
+        (
+            format!("{image}: [A caption {{#fig:a}}](https://b.example)"),
+            7,
+        ),
+        // Markup or a line break inside the name.
+        (format!("{image}: A caption {{#**fig:a**}}"), 7),
+        (format!("{image}: A caption {{#fig:\na}}"), 7),
+        // Something after it that is not text.
+        (
+            format!("{image}: A caption {{#fig:a}}[^n]\n\n[^n]: Note."),
+            7,
+        ),
+        (format!("{image}: A caption {{#fig:a}} $x$"), 7),
+        (format!("{image}: A caption {{#fig:a}} `x`"), 7),
+        (format!("{image}: A caption {{#fig:a}} ![b](mark.svg)"), 7),
+        (format!("{image}: A caption {{#fig:a}} [](#fig:a)"), 7),
+        // The other constructs a caption makes a figure, and the walk of the
+        // definitions.
+        (
+            "| a |\n|---|\n| 1 |\n\n: **A caption {#fig:a}**".to_string(),
+            9,
+        ),
+        (
+            "```rust\nfn a() {}\n```\n\n: **A caption {#fig:a}**".to_string(),
+            9,
+        ),
+        (
+            format!("::: figures\n\n{image}: **A caption {{#fig:a}}**\n\n:::"),
+            9,
+        ),
+        (
+            "x[^n]\n\n[^n]: Note.\n\n    ![alt](dot.png)\n\n    : **A caption {#fig:a}**"
+                .to_string(),
+            11,
+        ),
+    ] {
+        let error = md_to_typst(&format!("{first}{body}\n"), &[]).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "name error at line {line}: '{{#fig:a}}' must be the last thing in its caption, on one line and outside bold, italics and links"
+            ),
+            "for {body:?}"
+        );
+    }
+
+    // A name that is wrong in itself keeps the error that says so.
+    let error = md_to_typst(&format!("{first}{image}: **A caption {{#1 a}}**\n"), &[]).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "name error at line 7: '1 a' holds ' ', and a name may hold only letters, digits, '-', '_', ':' and '.'"
+    );
+}
+
+/// The neighbours of the shapes above, which convert as they always did: a name
+/// in plain text beside markup, and a group that is no name because the
+/// caption's text does not end with it, which stays on the page.
+#[test]
+fn a_name_beside_markup_still_names_and_a_group_before_words_stays_text() {
+    for (caption, expected) in [
+        (
+            "**A caption** {#fig:a}",
+            "caption: [#strong[A caption]]) <fig:a>",
+        ),
+        (
+            "A **caption**{#fig:a}",
+            "caption: [A #strong[caption]]) <fig:a>",
+        ),
+        ("**A caption**", "caption: [#strong[A caption]])"),
+        ("A caption\n{#fig:a}", "caption: [A caption]) <fig:a>"),
+        (
+            "A caption `{#fig:a}`",
+            r##"caption: [A caption #raw("{#fig:a}")])"##,
+        ),
+        (
+            "A caption {#fig:a} [@k1]",
+            r#"caption: [A caption {\#fig:a} #cite(label("k1"))])"#,
+        ),
+        (
+            "A caption {#fig:a} and more",
+            r"caption: [A caption {\#fig:a} and more])",
+        ),
+        (
+            "**A caption {#fig:a}** and more",
+            r"caption: [#strong[A caption {\#fig:a}] and more])",
+        ),
+    ] {
+        let md =
+            format!("---\nbibliography: refs.bib\n---\n\nOne.\n\n![alt](dot.png)\n\n: {caption}\n");
+        let typst = md_to_typst(&md, &[]).unwrap_or_else(|e| panic!("{caption:?}: {e}"));
+        let (_, after) = typst.split_once("One.\n\n").unwrap();
+        assert_eq!(
+            after,
+            format!(
+                "#figure(image(\"dot.png\", alt: \"alt\"), {expected}\n\n#bibliography(\"refs.bib\", title: none)\n"
+            ),
+            "for {caption:?}"
+        );
+    }
+}
+
 /// Where two references are undeclared, the error names the earlier line.
 ///
 /// Asserted rather than assumed, because the obvious container is a set and

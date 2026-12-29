@@ -2779,6 +2779,11 @@ fn caption_marker(text: &str) -> Option<&str> {
 /// The name is read from the unescaped copy the walk kept, because
 /// `escape_into` has turned `{#fig-two}` into `{\#fig\-two}` in the buffer by
 /// now — `#`, `-` and `_` are all in `SPECIAL`.
+///
+/// **That copy holds the text alone**, so it can end with a group the caption
+/// does not end with: one inside bold or a link, one a formula or a note
+/// follows, one broken over two lines. The buffer is what tells them apart, and
+/// the name is refused there: a name has one place, and nothing is guessed.
 fn caption_words(names: &mut Names, caption: &Caption, content: &str) -> Result<Words> {
     let content = content.trim();
     let typed = caption.text.trim_end();
@@ -2786,18 +2791,25 @@ fn caption_words(names: &mut Names, caption: &Caption, content: &str) -> Result<
 
     // The group leaves the caption, and that is not a substring removal of what
     // the author typed. It is stripped from the buffer as its own escaped form,
-    // which is exact. Of the two positional rules, `escape_into`'s looks back no
-    // further than the last newline, and `escape_after`'s asks only what a piece
-    // begins with. The group opens with `{`, so no character inside it escapes
-    // differently in place than it does alone.
+    // which is exact for a group in plain text. Of the two positional rules,
+    // `escape_into`'s looks back no further than the last newline, and
+    // `escape_after`'s asks only what a piece begins with. The group opens with
+    // `{`, so no character inside it escapes differently in place than it does
+    // alone. A buffer that does not end with that form therefore has markup or a
+    // line break in the group, or something after it that is not text.
     let content = match named {
         Some((group, _)) => {
             let mut escaped = String::new();
             escape_into(&mut escaped, group);
-            content
-                .strip_suffix(escaped.as_str())
-                .expect("the caption buffer ends with the group the text does")
-                .trim_end()
+            let Some(rest) = content.strip_suffix(escaped.as_str()) else {
+                return Err(Error::Name {
+                    location: Location::at(caption.line),
+                    problem: format!(
+                        "'{group}' must be the last thing in its caption, on one line and outside bold, italics and links"
+                    ),
+                });
+            };
+            rest.trim_end()
         }
         None => content,
     };
@@ -3407,10 +3419,12 @@ fn check_name(name: &str, line: usize) -> Result<()> {
     Ok(())
 }
 
-/// The `{#…}` group a caption line ends with, and the name inside it.
+/// The `{#…}` group a caption's text ends with, and the name inside it.
 ///
 /// Returns the group as it was typed — which is what the buffer's escaped copy
-/// must be stripped of — beside the name the label takes.
+/// must be stripped of — beside the name the label takes. The text says nothing
+/// of the markup around it, so whether the caption itself ends there is
+/// [`caption_words`]'s question.
 ///
 /// The prefix is the author's convention and the dialect neither requires nor
 /// reads it: the kind comes from the body Typst was handed, so `{#pipeline}` on

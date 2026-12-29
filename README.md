@@ -690,10 +690,12 @@ always meant.
 comes from what the caption sits under, so `{#pipeline}` on an image is a figure and so is
 `{#tab:pipeline}`. Names beginning `fn-` followed by digits are reserved for footnotes.
 
-Six things are errors, each naming the line: a reference to a name nothing declares, the
+Seven things are errors, each naming the line: a reference to a name nothing declares, the
 same name declared twice, a character outside the set, a reserved name, a reference to an
-equation in a document that did not number its equations, and a `{#name}` group that is a
-paragraph of its own with nothing above it to name. A name is checked here rather
+equation in a document that did not number its equations, a `{#name}` group that is a
+paragraph of its own with nothing above it to name, and a name inside a caption's bold,
+italics or link, or with a note, a formula or an image after it. Write
+`: **A caption** {#fig:a}` and not `: **A caption {#fig:a}**`. A name is checked here rather
 than left to the typesetter, which would otherwise report a name you never typed and no
 line at all:
 
