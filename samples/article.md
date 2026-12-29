@@ -206,9 +206,11 @@ A destination travels to Typst as a string rather than as markup, so it keeps
 every character you typed, a # fragment included. The text of the link is
 ordinary body text, and it is escaped like any other.
 
-Two shapes are errors rather than links. A link with an empty destination has
+Three shapes are errors rather than links. A link with an empty destination has
 nothing to resolve to, and a link that carries a title holds something neither
-Typst nor the PDF can show, so passing it on would drop it in silence.
+Typst nor the PDF can show, so passing it on would drop it in silence. The third
+is an address between angle brackets inside the text of another link, where you
+could not tell which of the two a click opens.
 
 # Images
 

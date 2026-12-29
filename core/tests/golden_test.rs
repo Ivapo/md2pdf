@@ -832,6 +832,99 @@ fn an_empty_link_title_is_not_an_error() {
     );
 }
 
+/// An address in angle brackets is the one link markdown leaves inside another,
+/// and until 2026-12-29 each of these stopped the walk with a panic. The line is
+/// the address's own, which three of them put below the line the outer link or
+/// citation opens on, and a citation is not called a link its author never wrote.
+#[test]
+fn a_link_inside_a_link_or_a_citation_is_an_error_that_names_which_and_the_line() {
+    for (body, outer, line) in [
+        ("[<https://a.example>](https://b.example)", "link", 3),
+        ("[see <a@b.example>](https://b.example)", "link", 3),
+        ("[<https://a.example>](#name)", "link", 3),
+        (
+            "[<https://a.example>][r]\n\n[r]: https://b.example",
+            "link",
+            3,
+        ),
+        ("[**<https://a.example>**](https://b.example)", "link", 3),
+        ("[x\n<https://a.example>\ny](https://b.example)", "link", 4),
+        ("[x\n**y\n<a@b.example>**](https://b.example)", "link", 5),
+        (
+            "x[^n]\n\n[^n]: See [<https://a.example>](https://b.example).",
+            "link",
+            5,
+        ),
+        ("# [<https://a.example>](https://b.example)", "link", 3),
+        ("[@k1 <https://a.example>]", "citation", 3),
+        ("[@k1; <a@b.example>]", "citation", 3),
+        ("[@<https://a.example>]", "citation", 3),
+        ("[@k1;\n<https://a.example>]", "citation", 4),
+    ] {
+        let error = md_to_typst(&format!("One.\n\n{body}\n"), &[]).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("unsupported markdown construct 'link inside a {outer}' at line {line}"),
+            "for {body:?}"
+        );
+    }
+}
+
+/// The neighbours of the shapes above, in which no link holds another, and which
+/// convert as they always did. All that follows the first paragraph is compared,
+/// so a link too many in any of them would show.
+#[test]
+fn what_only_looks_like_a_link_inside_a_link_still_converts() {
+    for (body, expected) in [
+        (
+            "[https://a.example](https://b.example)",
+            r#"#link("https://b.example")[https:\/\/a.example]"#,
+        ),
+        (
+            "[a@b.example](https://b.example)",
+            r#"#link("https://b.example")[a\@b.example]"#,
+        ),
+        (
+            "[<https://a.example>]",
+            r#"\[#link("https://a.example")[https:\/\/a.example]\]"#,
+        ),
+        (
+            "[x [@knuth1986] y](https://b.example)",
+            r#"\[x #cite(label("knuth1986")) y\](https:\/\/b.example)"#,
+        ),
+        (
+            "[x[^n]](https://b.example)\n\n[^n]: See <https://a.example>.",
+            r#"\[x#footnote[See #link("https://a.example")[https:\/\/a.example].]<fn-1>\](https:\/\/b.example)"#,
+        ),
+        (
+            "[[x](https://a.example)](https://b.example)",
+            r#"\[#link("https://a.example")[x]\](https:\/\/b.example)"#,
+        ),
+        (
+            "![<https://a.example>](mark.svg)",
+            r#"#image("mark.svg", alt: "https://a.example")"#,
+        ),
+        (
+            "[![<https://a.example>](mark.svg)](https://b.example)",
+            r#"#link("https://b.example")[#box(image("mark.svg", alt: "https://a.example"))]"#,
+        ),
+        (
+            "[x](https://b.example) <https://a.example>",
+            r#"#link("https://b.example")[x] #link("https://a.example")[https:\/\/a.example]"#,
+        ),
+        (
+            "[@knuth1986] <https://a.example>",
+            r#"#cite(label("knuth1986")) #link("https://a.example")[https:\/\/a.example]"#,
+        ),
+    ] {
+        let md = format!("---\nbibliography: refs.bib\n---\n\nOne.\n\n{body}\n");
+        let typst = md_to_typst(&md, &[]).unwrap_or_else(|e| panic!("{body:?}: {e}"));
+        let (_, after) = typst.split_once("One.\n\n").unwrap();
+        let expected = format!("{expected}\n\n#bibliography(\"refs.bib\", title: none)\n");
+        assert_eq!(after, expected, "for {body:?}");
+    }
+}
+
 // -- Phase 6: tables --------------------------------------------------------
 
 #[test]

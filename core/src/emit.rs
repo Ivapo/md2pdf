@@ -2103,6 +2103,24 @@ fn step(
             title,
             ..
         }) => {
+            // The walk has room for one open link, and the dialect has no use
+            // for a second: a reader could not tell which address a click
+            // opens. Markdown itself makes the outer brackets plain text around
+            // every inner link but an autolink, so an address in angle brackets
+            // is the one that arrives here. A citation is a link only because
+            // the callback made it one, so it is named as what the author wrote.
+            if let Some(outer) = link {
+                let outer = if wrote_citation(outer) {
+                    "citation"
+                } else {
+                    "link"
+                };
+                return Err(Error::UnsupportedConstruct {
+                    construct: format!("link inside a {outer}"),
+                    location: Location::at(lines.line_of(range.start)),
+                });
+            }
+
             // Neither shape can be emitted honestly. `#link("")` fails the
             // compile naming neither construct nor line, and a title is
             // something neither `link` nor the PDF can carry, so passing it

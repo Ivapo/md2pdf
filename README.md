@@ -202,10 +202,12 @@ A table's header row is set in bold, and its columns take the alignment the deli
 gives them. A row with too few cells is padded with empty ones, and a row with too many
 loses the extra, which is what GitHub-flavoured markdown does.
 
-A reference link works too, and an email autolink becomes a `mailto:` destination. Two
-link shapes do not: a link with an empty destination, `[text]()`, and a link that carries
-a title, `[text](url "a title")`. Neither Typst nor the PDF can hold a title, and an empty
-destination has nothing to resolve to.
+A reference link works too, and an email autolink becomes a `mailto:` destination. Three
+link shapes do not: a link with an empty destination, `[text]()`, a link that carries
+a title, `[text](url "a title")`, and a link inside a link, `[<https://a.example>](url)`.
+Neither Typst nor the PDF can hold a title, an empty destination has nothing to resolve to,
+and with one link inside another a reader could not tell which address a click opens. An
+address in angle brackets inside a citation, `[@key <https://a.example>]`, is an error too.
 
 One shape is not a link at all. `[](#name)` — **with nothing between the brackets** — is a
 cross-reference to a figure or an equation you have named, and the naming section below
