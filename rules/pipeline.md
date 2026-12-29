@@ -42,7 +42,7 @@ covers: >
   compile reports,
   the Typst world and its bundled fonts, the CLI contract, and the fetch the CLI makes when
   asked and the guards it keeps
-max_lines: 1556
+max_lines: 1562
 generated: 2026-09-04
 ---
 
@@ -266,12 +266,18 @@ spellings. `describe` names no math arm and no task list arm:
 handles, and the sections above and below hold them. Typst has no checkbox element, which is
 why a task list's box is drawn by the look rather than named by the emitter.
 
-Two link shapes are errors too, and the link arm names them itself rather than through
+Three link shapes are errors too, and the link arm names them itself rather than through
 `describe`. An empty destination, legal CommonMark, would reach Typst as `#link("")`,
 whose compile error names neither construct nor line; the test is on the resolved
 destination, so a reference definition with an empty destination is caught with it. A
 non-empty link title is something neither `link` nor the PDF can carry, so passing the link
-on would drop it. An empty title is not a title, and the link stays in-dialect.
+on would drop it. An empty title is not a title, and the link stays in-dialect. The third is
+a link inside another, where a reader could not tell which address a click opens. Markdown
+makes the outer brackets plain text around every inner link but an autolink, so `<https://…>`
+or `<a@b.example>` inside a link's text is the one that arrives. It is `link inside a link` at
+the address's own line, and `link inside a citation` where the outer one is `[@key …]`, since
+the author wrote no link there. The test is `Walk.link` already holding a record when a link
+starts, and it runs before the other two. An address in an image's alt text is no link, and stays.
 
 ## Several files
 

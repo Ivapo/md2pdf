@@ -5,7 +5,7 @@ note: >
   The core .md → .pdf pipeline: pulldown-cmark parses, a hand-written emitter maps
   events to Typst markup, and embedded Typst compiles the PDF, behind a CLI.
 status: accepted
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 
 phases:
   - name: "Phase 1 — end-to-end pipeline behind a CLI"
@@ -1088,6 +1088,14 @@ blocks, and quotes.*
   flatten. Images stay errors: they need file access, and the `World`
   holds exactly two files by design — a later spec's subject, not a
   construct.
+
+  > **CORRECTED 2026-12-29.** *"Two link shapes are errors"* is three. An address in angle
+  > brackets inside a link, `[<https://a.example>](https://b.example)`, made the converter panic,
+  > because the walk has room for one open link. It is an error now, `link inside a link`, at the
+  > line of the inner address. Inside a citation, `[@key <https://a.example>]`, it is
+  > `link inside a citation`, since the author wrote no link around it. A nested link is not
+  > written to the PDF: a reader could not tell which address a click opens. §2's decision to
+  > refuse by name and line is unchanged. `rules/pipeline.md` is what tracks the code.
 - **Exit gate:** Golden-file tests, three cases; no shipped golden file
   changes, because `link` is a standard-library name and the import line
   is untouched. (1) A fixture with an inline link, a reference link, an
