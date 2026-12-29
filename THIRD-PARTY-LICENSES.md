@@ -284,9 +284,9 @@ the README names both.
 | `seahash` | 4.1.0 | MIT |
 | `selectors` | 0.37.0 | MPL-2.0 |
 | `semver` | 1.0.28 | MIT OR Apache-2.0 |
-| `serde` | 1.0.229 | MIT OR Apache-2.0 |
-| `serde_core` | 1.0.229 | MIT OR Apache-2.0 |
-| `serde_derive` | 1.0.229 | MIT OR Apache-2.0 |
+| `serde` | 1.0.230 | MIT OR Apache-2.0 |
+| `serde_core` | 1.0.230 | MIT OR Apache-2.0 |
+| `serde_derive` | 1.0.230 | MIT OR Apache-2.0 |
 | `serde_json` | 1.0.151 | MIT OR Apache-2.0 |
 | `serde_path_to_error` | 0.1.20 | MIT OR Apache-2.0 |
 | `serde_spanned` | 0.6.9 | MIT OR Apache-2.0 |

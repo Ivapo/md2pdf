@@ -10,7 +10,7 @@ so the same markdown compiles to the same PDF on every machine.
 ## Install
 
 ```console
-$ cargo install md2pdf-cli
+$ cargo install --locked md2pdf-cli
 $ md2pdf --help
 ```
 
@@ -449,10 +449,9 @@ fn main() {}
 *Figure 1*, *Table 1*, *Listing 1* — and each kind counts on its own, so inserting a
 table above a listing does not renumber the listing. Typst renumbers them all whenever anything moves, and
 the caption sets beneath. A block without a caption is the plain block it has always been:
-it takes no number and consumes none, so a document written before this release typesets
-exactly as it did. The caption is ordinary markdown, so emphasis, `code`, links and
+it takes no number and consumes none. The caption is ordinary markdown, so emphasis, `code`, links and
 formulas all work inside one. The words "Figure", "Table" and "Listing", the number's
-format and the punctuation after it belong to the look, so the two bundled ones differ.
+format and the punctuation after it belong to the look, so the bundled ones differ.
 
 **Leave the blank line above a caption.** Above an image it is required: without it the
 two are one paragraph, and the image stays in the line with `: ` printed as text beside
@@ -796,10 +795,11 @@ The brackets are required. A bare `@key` is not a citation, because an unbracket
 load-bearing in ordinary text — an email address is the everyday case — so `a@b.com` and
 `@thing` reach the page as you typed them, and so do `[see @k]` and `[a@b.com]`.
 
-Eight things are errors, and each names the line you wrote it on. Four are about the
+Nine things are errors, and each names the line you wrote it on. Five are about the
 citation: Pandoc's locator `[@k, p. 33]` is not in this dialect and is named rather than
 guessed at; a form on a group, `[+@a; @b]`, is refused because a form names one source; a
-piece that is not a key, `[@a; b]`, is refused rather than written into the call; and a
+piece that is not a key, `[@a; b]`, is refused rather than written into the call; an address
+in angle brackets beside a key, `[@a <https://a.example>]`, is refused; and a
 citation in a document that names no bibliography is an error rather than text on the
 page:
 
