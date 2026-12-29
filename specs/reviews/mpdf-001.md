@@ -30,6 +30,9 @@ it. `git diff` names no golden, nothing under `core/assets/`, and neither `front
 Every full stop escaped moves eight goldens, as the table says. The state kept across an event also makes the emitter panic in
 case (2), where it would put a `\` before a byte that is not there.
 
+**Accepted by the author.** They looked at the PDF of the build session, each call with each of the three after
+it, the new build beside the old, on 2026-12-29 and accepted it.
+
 **Predictions.** All three hold. The suite goes from 378 passed to 385, one ignored in both.
 
 **What differs from the prototype's rule.** Nothing it writes. An `if` for a `match` on a `bool`, and the comments.
