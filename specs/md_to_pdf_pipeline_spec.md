@@ -1287,6 +1287,15 @@ close-out names that gap.
   a construct real articles do not carry. Rejecting it keeps pass 1 free of
   recursion and makes a cycle unreachable.
 
+  > **CORRECTED 2026-12-29.** *"Three shapes are errors"* is four, and *"an inner definition
+  > arrives as a sibling at the top level rather than nested"* holds only for one indented
+  > straight under another. A definition in a quote or a list inside another definition arrives
+  > nested. Pass 1 refused it and recorded nothing for its label, so a reference to it above the
+  > notes made the converter panic. It is recorded now, with the outer definition's error, and
+  > the rule of this phase holds: the first error in document order. That is `footnote definition
+  > inside a footnote definition` at the inner definition's line, unless the outer one is cited
+  > nowhere or holds an earlier fault. `rules/pipeline.md` is what tracks the code.
+
   `describe` changes shape the way Phase 6 changed it: the two
   footnote-definition arms drop, because pass 1 and pass 2 handle the
   construct. The `FootnoteReference` arm stays, because one place still

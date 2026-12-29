@@ -42,7 +42,7 @@ covers: >
   compile reports,
   the Typst world and its bundled fonts, the CLI contract, and the fetch the CLI makes when
   asked and the guards it keeps
-max_lines: 1562
+max_lines: 1576
 generated: 2026-09-04
 ---
 
@@ -209,10 +209,15 @@ label map that way: `[^A]` cites `[^a]:`, and matching the raw spelling would mi
 valid input. A reference the parser cannot resolve produces no event at all and stays
 literal text, so a dangling reference needs no error shape.
 
-Three footnote shapes are errors, and `core/src/emit.rs:Notes::enter` names them where
+Four footnote shapes are errors, and `core/src/emit.rs:Notes::enter` reports them where
 the definition sits: one no reference cites, which would reach no page; a second
-definition for a label already defined, which would lose a body; and a reference inside a
-definition, which would need a recursive substitution with a cycle check. The first walk
+definition for a label already defined, which would lose a body; a reference inside a
+definition, which would need a recursive substitution with a cycle check; and a definition
+inside a definition, for the same reason. The parser moves a definition indented straight under
+another one out of it, so only one in a quote or a list arrives inside. The first walk records
+that one too, with its outer region's error, because a reference to it may stand above the
+region and the second walk looks it up there; and the outer region runs to its own end event,
+so a reference below the inner definition cites nothing from outside. The first walk
 never raises. A definition whose translation failed keeps that error, and the second walk
 reports it at the region, so the first error in document order is still the one reported
 and the frontmatter still wins over a construct error below it.
@@ -763,11 +768,20 @@ silently stops firing. The group leaves the caption, and that is not a substring
 of what stands in the buffer: `core/src/emit.rs:escape_into` has turned `{#fig-two}` into
 `{\#fig\-two}` by then. `core/src/emit.rs:caption_name` reads the name from `Caption.text`,
 the unescaped copy the walk keeps for exactly this test, and the group is stripped from
-the buffer as its own escaped form — exact, because the group opens with `{`: of the
-escape's two positional rules one looks back no further than the last newline, and the other
-asks only what a piece begins with. The emptiness test
+the buffer as its own escaped form — exact for a group in plain text, because it opens with
+`{`: of the escape's two positional rules one looks back no further than the last newline, and
+the other asks only what a piece begins with. The emptiness test
 runs after the strip, so a line carrying a name and no words is refused as a caption with
 no text.
+
+**A name has one place: the end of its caption, in plain text on one line.** `Caption.text`
+holds the text alone, so it can end with a group the buffer does not end with: one inside
+bold, italics, a strike or a link, one with markup or a line break in it, or one that a note, a
+formula, inline code, an image or a reference follows. `core/src/emit.rs:caption_words` refuses
+each as an `Error::Name` at the caption's own line, `'{#fig:a}' must be the last thing in its
+caption, on one line and outside bold, italics and links`, after `check_name`, so a name that is
+wrong in itself keeps its own message. A group in inline code, or with a citation or more words
+after it, is not at the end of the text either, so it is no name and stays on the page.
 
 **A name is a closed character set with a position rule**, checked here rather than left
 to Typst, because Typst's own failures name a label the author never typed and carry no

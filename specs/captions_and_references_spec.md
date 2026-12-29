@@ -9,7 +9,7 @@ note: >
   for a multi-member figure also carries the front matter a paper opens with: the
   abstract, and the keywords it is indexed by.
 status: accepted
-last_updated: 2026-12-27
+last_updated: 2026-12-29
 
 phases:
   - name: "Phase 1 — a captioned figure"
@@ -2374,6 +2374,16 @@ anything.*
   `SPECIAL`. The name is read from `Caption.text`, which is the unescaped copy
   Phase 1 keeps for exactly this test, and the *caption* is the buffer content
   with the group's own span dropped and the space before it trimmed.
+
+  > **CORRECTED 2026-12-29.** The paragraph above takes for granted that the buffer ends with
+  > the group when `Caption.text` does. That copy holds the text alone, so it is false where
+  > markup holds the name, `: **A caption {#fig:a}**`, where markup or a line break is inside it,
+  > and where a note, a formula, inline code, an image or a reference follows it. Each made the
+  > converter panic. Each is a name error now, at the caption's line: `'{#fig:a}' must be the last
+  > thing in its caption, on one line and outside bold, italics and links`. **Decided by the
+  > author: the name is not accepted there**, since a name has one place and nothing is guessed.
+  > `: **A caption** {#fig:a}` names as it did, and a group in inline code, or before a citation
+  > or more words, stays the text it was. `rules/pipeline.md` is what tracks the code.
 
   **A reference is `[](#name)`, per OQ-8, and becomes `#ref(<name>)` — the
   function form, not Typst's `@name` marker.** That is `mpdf-001`'s own argument
