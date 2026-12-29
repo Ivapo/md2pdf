@@ -1693,6 +1693,113 @@ fn each_footnote_error_shape_names_its_construct_and_its_line() {
     }
 }
 
+/// A definition in a quote or a list inside another definition stays where it
+/// is, so a reference to it may be met before the outer region is. Until
+/// 2026-12-29 the first walk recorded nothing for it, and the ones whose
+/// reference stands above the notes stopped the converter with a panic.
+///
+/// The rule is the one the other shapes have: the first error in document order.
+/// So an outer note nothing cites, and a fault above the inner definition, are
+/// each reported before it.
+#[test]
+fn a_note_defined_inside_another_is_an_error_at_the_first_line_at_fault() {
+    let nested = "footnote definition inside a footnote definition";
+    let uncited = "footnote definition that no reference cites";
+    for (md, construct, line) in [
+        (
+            "Text[^m] and[^N].\n\n[^m]: First.\n\n    > [^N]: Second.\n",
+            nested,
+            5,
+        ),
+        (
+            "Text[^m] and[^N].\n\n[^m]: First.\n\n    - [^N]: Second.\n",
+            nested,
+            5,
+        ),
+        (
+            "Text[^N] and[^m].\n\n[^m]: First.\n\n    > [^N]: Second.\n",
+            nested,
+            5,
+        ),
+        // A note at fault nowhere stands first.
+        (
+            "One[^a] two[^m] three[^N].\n\n[^a]: Good.\n\n[^m]: First.\n\n    > [^N]: Second.\n",
+            nested,
+            7,
+        ),
+        // Two inner ones, and one inside an inner one: the first is reported,
+        // whichever the text cites.
+        (
+            "Text[^m] and[^O].\n\n[^m]: First.\n\n    > [^N]: Second.\n\n    - [^O]: Third.\n",
+            nested,
+            5,
+        ),
+        (
+            "Text[^m] and[^O].\n\n[^m]: First.\n\n    > [^N]: Second.\n    >\n    >     > [^O]: Third.\n",
+            nested,
+            5,
+        ),
+        // The notes above the text.
+        (
+            "[^m]: First.\n\n    > [^N]: Second.\n\nText[^m] and[^N].\n",
+            nested,
+            3,
+        ),
+        // Only the inner one is cited, and the outer one's line comes first.
+        (
+            "Text[^N].\n\n[^m]: First.\n\n    > [^N]: Second.\n",
+            uncited,
+            3,
+        ),
+        // A reference in the outer note, below the inner definition, is still
+        // inside the outer note and cites nothing from outside it.
+        (
+            "Text[^N].\n\n[^m]: First.\n\n    > [^N]: Second.\n\n    More[^m].\n",
+            uncited,
+            3,
+        ),
+        // A fault above the inner definition, in the outer note and before it.
+        (
+            "Text[^m] and[^N].\n\n[^m]: First, <b>raw</b>.\n\n    > [^N]: Second.\n",
+            "raw HTML",
+            3,
+        ),
+        (
+            "Text[^m] and[^N].\n\nA <b>raw</b> one.\n\n[^m]: First.\n\n    > [^N]: Second.\n",
+            "raw HTML",
+            3,
+        ),
+    ] {
+        let error = md_to_typst(md, &[]).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("unsupported markdown construct '{construct}' at line {line}"),
+            "for {md:?}"
+        );
+    }
+}
+
+/// The neighbours of the shapes above, which convert as they always did: a
+/// definition indented straight under another one, which the parser moves out of
+/// it, and one in a quote that is in no note.
+#[test]
+fn a_note_defined_beside_another_or_in_a_quote_still_converts() {
+    for (body, expected) in [
+        (
+            "Text[^m] and[^N].\n\n[^m]: First.\n\n    [^N]: Second.\n",
+            "Text#footnote[First.]<fn-1> and#footnote[Second.]<fn-2>.\n",
+        ),
+        (
+            "Text[^N].\n\n> [^N]: Second.\n>\n> Quoted.\n",
+            "Text#footnote[Second.]<fn-1>.\n\n#quote(block: true)[\n  Quoted.\n]\n",
+        ),
+    ] {
+        let typst = md_to_typst(&format!("One.\n\n{body}"), &[]).unwrap();
+        let (_, after) = typst.split_once("One.\n\n").unwrap();
+        assert_eq!(after, expected, "for {body:?}");
+    }
+}
+
 /// A frontmatter error still wins over a definition error later in the file.
 ///
 /// A definition is translated in a walk of its own, before the document's, and

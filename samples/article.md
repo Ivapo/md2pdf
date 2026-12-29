@@ -254,12 +254,13 @@ Cite the same note a second time and both markers carry the same number[^note].
     This second paragraph belongs to the same note, because it is indented
     under the definition that opened it.
 
-Three shapes are errors rather than notes, for the reason every other error
+Four shapes are errors rather than notes, for the reason every other error
 here exists. A definition that no reference cites would reach no page, and
 content that vanishes is what this tool refuses to ship. A second definition
 for one label would lose a body, and choosing between two bodies is a guess. A
 reference inside a definition would put a footnote inside a footnote, which
-this dialect does not carry.
+this dialect does not carry, and so would a definition written in a quote or a
+list inside another one.
 
 A reference whose definition is missing altogether is not an error. It stays
 on the page as the text you typed, the way an unresolved link reference does.

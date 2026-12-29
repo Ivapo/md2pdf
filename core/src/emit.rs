@@ -948,7 +948,7 @@ struct Body {
 struct Definitions {
     /// Each definition's translation, or the first error it produced. A label
     /// defined twice is held once: the second definition is refused where it
-    /// stands.
+    /// stands. A definition inside another one holds the outer one's error.
     bodies: HashMap<Label, Result<Body>>,
     /// Every label that a reference outside a definition names.
     cited: HashSet<Label>,
@@ -959,8 +959,9 @@ impl Definitions {
     ///
     /// Every reference the parser emits has a definition somewhere in the
     /// document — an unresolved one produces no event at all and stays literal
-    /// text — so a lookup at a reference finds one, and so does a lookup at a
-    /// region the walk has just entered.
+    /// text — and [`collect_definitions`] records every definition, one inside
+    /// another included. So a lookup at a reference finds one, and so does a
+    /// lookup at a region the walk has just entered.
     fn body(&self, label: &Label) -> &Result<Body> {
         self.bodies
             .get(label)
@@ -1034,10 +1035,17 @@ enum Mode<'a, 'b> {
 /// document's walk reports it where the region stands, so the first error in
 /// document order is still the one the user reads — a frontmatter error
 /// included, which is parsed in that second walk and nowhere here.
+///
+/// **A definition inside another one is recorded too**, with the error its outer
+/// region holds. A reference to it may stand above that region, and the
+/// document's walk looks it up there, before it reaches the error.
 fn collect_definitions(md: &str, lines: &Lines, sources: &Sources) -> Definitions {
     let mut found = Definitions::default();
     let mut walk = Walk::new();
     let mut open: Option<Label> = None;
+    // How many definitions are open inside that one, so that its own end event
+    // is the one that closes it.
+    let mut inner = 0;
     let mut failure: Option<Error> = None;
 
     for (event, range) in parser(md).into_offset_iter() {
@@ -1057,6 +1065,10 @@ fn collect_definitions(md: &str, lines: &Lines, sources: &Sources) -> Definition
         }
 
         if matches!(event, Event::End(TagEnd::FootnoteDefinition)) {
+            if inner > 0 {
+                inner -= 1;
+                continue;
+            }
             let label = open.take().expect("a region is open");
             // A group left open inside a definition is refused where this walk
             // ends, which is here: the document's walk never enters the region,
@@ -1083,6 +1095,14 @@ fn collect_definitions(md: &str, lines: &Lines, sources: &Sources) -> Definition
             continue;
         }
 
+        let nested = match &event {
+            Event::Start(Tag::FootnoteDefinition(label)) => {
+                inner += 1;
+                Some(label_of(label))
+            }
+            _ => None,
+        };
+
         // Once a region has failed, the rest of it is skipped: the error it
         // already holds is the first one in that region, and that is the one
         // to report.
@@ -1098,6 +1118,15 @@ fn collect_definitions(md: &str, lines: &Lines, sources: &Sources) -> Definition
             )
         {
             failure = Some(error);
+        }
+
+        // `step` refuses a definition inside another one, so the region has
+        // failed by now, here or above.
+        if let (Some(label), Some(error)) = (nested, &failure) {
+            found
+                .bodies
+                .entry(label)
+                .or_insert_with(|| Err(error.clone()));
         }
     }
 
@@ -2312,8 +2341,9 @@ fn step(
             let line = lines.line_of(range.start);
             match &mut mode {
                 Mode::Document(notes) => notes.enter(label_of(&label), line)?,
-                // The parser hoists a definition written inside another one to
-                // a sibling at the top level, so this does not arrive.
+                // The parser hoists a definition indented straight under
+                // another one to a sibling at the top level. One in a quote or
+                // a list inside another stays where it is, and arrives here.
                 // Refusing it keeps the walk of the definitions free of a
                 // nesting it has no answer for.
                 Mode::Definition => {

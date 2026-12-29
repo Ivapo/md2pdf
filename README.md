@@ -748,9 +748,10 @@ matched without regard to case, so `[^SRC]` and `[^src]` are one note, and the n
 are Typst's: they run in the order the notes appear on the page, and a note cited twice
 carries one number.
 
-Three shapes are errors. A definition that no reference cites would reach no page. A
+Four shapes are errors. A definition that no reference cites would reach no page. A
 second definition for one label would lose a body. A reference inside a definition would
-put a footnote inside a footnote. A reference whose definition is missing altogether is
+put a footnote inside a footnote, and so would a definition in a quote or a list inside
+another definition. A reference whose definition is missing altogether is
 not an error: it stays on the page as the text you typed, the way an unresolved link
 reference does.
 
