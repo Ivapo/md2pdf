@@ -129,7 +129,7 @@ phases:
     cut: null
     by: null
   - name: "Phase 25 — the date, the reference list's name and a heading without a number"
-    reviewed: null
+    reviewed: 2026-12-31
     shipped: null
     cut: null
     by: null
@@ -4895,7 +4895,7 @@ contents page lists it. All of that stays.
 
 | Look | What is wrong |
 | --- | --- |
-| `book`, `novel` | the date stands at the foot of the title page, at 742.68, where a page number would be |
+| `book`, `novel` | the date stands alone at the foot of the title page's text, at 742.68 |
 | `article`, `press-release` | *References* can stand alone at the foot of a page or a column, with its list on the next |
 | `article`, `press-release` | a heading without a number, in a document where headings are counted, starts right of the text |
 
@@ -4923,7 +4923,18 @@ request named**: under `figures: sectioned` with `headings: plain` every heading
   rule on headings: it asks the numbering for its answer, and where that is empty sets
   `block(it.body)`, which takes the spacing `show heading: set block(…)` gives. It stands
   **above** the rule that restarts the figure counters, because the later rule runs first and
-  must hand the heading on.
+  must hand the heading on. Written out, because `it.numbering` is `none` in a plain document, and
+  because `counter(heading).display()` answers content and never `none`:
+
+  ```typst
+  show heading: it => {
+    let number = if it.numbering != none { numbering(it.numbering, ..counter(heading).get()) }
+    if number != none { it } else { block(it.body) }
+  }
+  ```
+
+  The block says nothing of its space or its stickiness, because the looks' `show heading: set
+  block(…)` gives the first and Typst's own the second.
 - **Unchanged:** `thesis.typ`, `chapters.typ`, and all of `core/src` but its tests.
 
 **What each title page gives.** Baselines in pt from the top; the thick line, 227.91, and
@@ -4945,9 +4956,10 @@ Without a date `novel` does not change at all, and neither does `book`: with an 
 line stands at 721.27 today, and without one there is none. With no authors the date stands 1cm
 under `book`'s title and not 0.7, because the title's own distance is the larger.
 
-- **Known costs.** A page that ends in *References* today is one line shorter, and the name
-  moves to the next page. A list whose first entry is itself longer than a page has no start to
-  stay with.
+- **Known costs.**
+  - A page that ends in *References* today is one line shorter, and the name moves to the next page.
+  - A title without a number is 3.0pt to 4.2pt wider than it was, so one that just failed to fit a
+    line can fit it, and what follows moves up by that line. No document in the repository does.
 
 - **Predictions**, measured on 2026-12-31 on a copy of `66e80f4` with Phase 24 and the rules
   above.
@@ -4975,55 +4987,80 @@ under `book`'s title and not 0.7, because the title's own distance is the larger
 - **Exit gate:** five cases. (1) to (4) are in `core/src/page_tests.rs`, read from the compiled
   page.
 
+  **Where a case says *as today*, the values are literals in the test**, taken from the build after
+  Phase 24. A comparison of two builds is a script's, and stands in case (5).
+
   (1) **The title page.** The eight rows of the table with a date and the seven combinations
   without one, in `book`, `novel` and `thesis`: each line's baseline and left edge to 0.1pt, its
   size and slope, and each rule. `thesis` and everything without a date as at `66e80f4`. And
   Phase 20's *long* document: `D` at 417.17 in `book`, whose thin line stands at 706.33, at
   490.31 in `novel` and at 483.34 in `thesis`. `drawn_by_novel` gets 442.27, 490.31 and 348.83.
 
-  (2) **The reference list's name.** *N* lines of text and then a list of two, for *N* from 20
-  to 65 at one column and to 125 at two, in `article` and `press-release`, `numeric` and
-  `author-date`, `spaced` and `indented`. **Below *References* in its own column there is always
-  a line of the list.** The old build fails at one column at *N* = 52 in `article` and at 39 and
-  40 in `press-release`, and at two columns at 51, 52, 105 and 106 in the first and at 38 to 40,
-  80 to 82 and 122 to 124 in the second; at every other *N* the page is the old one, mark for
-  mark. A list longer than a page starts on the page it starts on today, with its name over it.
-  In the three chapter looks nothing moves.
+  (2) **The reference list's name.** *N* lines, *Line 0*, *Line 1* and so on, in one paragraph with
+  a hard break after each, the last followed by ` [@k0] [@k1].`, no title, and the two entries of
+  `page_tests.rs:library`. **The name stands on the page and in the column named here, and below it
+  in that column stands a line of an entry**, told by the entry's words, because a note at the foot
+  is a line too. The first *N* of each pair is the last that has room, the second the first that has
+  none:
+
+  | Look, columns | *N*, and where the name stands |
+  | --- | --- |
+  | `article`, one | 20 and 51 on page 1; 52 on page 2 |
+  | `article`, two | 50 in the first column, 51 in the second; 104 there, 105 on page 2 |
+  | `press-release`, one | 20 and 39 on page 1; 40 on page 2 |
+  | `press-release`, two | 38 and 39; 80 and 81; 122 and 123: each pair in one column and the next |
+
+  Each under `numeric` and `author-date`, `spaced` and `indented`: 64 documents. The build before
+  leaves the name alone at 28 of them, the second of each pair. And at one column a list of 70
+  entries, all cited in one paragraph, begins on page 1, as today, in both looks and both schemes.
 
   (3) **The heading's edge.** Levels 1 to 6 under `headings: plain`, `1`, `2` and `3`, each with
-  `figures: flat` and `sectioned`, in all five looks: a heading without a number starts at the
-  text's edge, 70.87 in `article` and 85.04 in `press-release`, and one with a number is where
-  it is today, number and words. A heading in a list and in a quote starts at that place's edge.
-  A title of two lines has both at the edge. No baseline moves. A heading at the foot of a page
-  still goes with its text. `figures: sectioned` still restarts: *Table 1.1*, *Table 1.2*,
-  *Table 2.1*. Each heading keeps its anchor and its bookmark.
+  `figures: flat` and `sectioned`: a heading without a number starts at the text's edge, 70.87 in
+  `article` and 85.04 in `press-release`, and one with a number is where it is today, number and
+  words. In the three chapter looks every heading is as today, `##` and deeper at 99.21. A heading
+  in a list and in a quote starts at that place's edge. A title of two lines has both at the edge,
+  and with a number both where they are today, the second under the first word. No baseline moves. A
+  heading at the foot of a page still goes with its text: the lines of case (2) without the
+  citations, then `## Beta` and a line, under `headings: 1`, at *N* = 51 and 52 in `article` and 40
+  in `press-release`. `figures: sectioned` **under `headings: plain`** still restarts: *Table 1.1*,
+  *Table 1.2*, *Table 2.1*. Under `headings: 1` it would whatever the order of the rules. Each
+  heading keeps its anchor and its bookmark.
 
-  (4) **Phase 24's cases** (1) and (2) pass as they are, with `headings: 1` added: the block of
-  a heading of two lines at level 2 starts at the edge.
+  (4) **Phase 24's headings without a number.** The documents of its cases (1) and (2) in `article`
+  and `press-release`, with `headings: plain` and `figures: sectioned` in place of `headings: 2`:
+  every heading starts at its place's edge, a second line too, and all else those cases ask holds.
+  The `---` ones once more under `headings: 1`. A `#` under `headings: 1` has a number and would not
+  reach the rule.
 
-  (5) **The rest does not move.** The build after Phase 24 against the build after this phase,
-  over Phase 23's 173 runs, in two target directories. The twelve of prediction 2 change as
-  said, and no other. `git diff` names four files under `core/assets/` and no file of `core/src`
-  but `page_tests.rs`: **the frontmatter keys and the public API are unchanged.** The author
-  looks at the title page of `samples/book/book.md` in `book` and in `novel`.
+  (5) **The rest does not move.** The build after Phase 24 against the build after this phase, in
+  two target directories, by a script that the build session runs once and that does not stay. Over
+  Phase 23's 173 runs, the twelve of prediction 2 change as said, and no other. And over case (2)'s
+  document at **every** *N* from 20 to 65 at one column and to 125 at two, 1,216 documents, **48
+  change and the others are the old page, mark for mark**: *N* = 52 and 40 at one column, 51, 52,
+  105 and 106, and 39, 40, 81, 82, 123 and 124 at two, in `article` and in `press-release`.
+  `git diff` names four files under `core/assets/` and no file of `core/src` but `page_tests.rs`:
+  **the frontmatter keys and the public API are unchanged.** The author looks at the title page of
+  `samples/book/book.md` in `book` and in `novel`.
 
   **The wrong fixes, and the case that catches each.** All were built into the prototype and
   run.
 
   | The wrong fix | Caught by |
   | --- | --- |
-  | 1.1cm in `book` and 0.7cm in `novel` | (1), at every row with a date |
+  | 1.1cm in `book` and 0.7cm in `novel` | (1), at every row but `D`, and `B D` in `book`, where nothing the distance counts from stands above the date |
   | The date before the affiliations in `novel` | (1), at `T A B D` and three more |
   | The thin line kept for a date alone in `book` | (1), at `T A D` and three more |
   | `book`'s affiliations moved up with the date | (1), at every row with an affiliation |
-  | `sticky` in one of the two looks | (2), in the other |
-  | A column break before the list, always | (2), at every *N* that has room for both |
-  | The name and the whole list in one block that cannot break | (2), at the long list |
+  | `sticky` in one of the two looks | (2), in the other, at the second *N* of each pair |
+  | A column break before the list, always | (2), at 20 and at the first *N* of each pair |
+  | The name and the whole list in one block that cannot break, or the list sticky as well | (2), at the first *N* of each pair and at the long list |
   | The gap taken back with `h(-0.3em)` | (3), at a numbered heading |
+  | `set heading(hanging-indent: 0pt)` in place of the rule | (3), at the second line of a title with a number |
+  | The new rule for `##` and deeper alone | (3), at `#` under `plain` with `sectioned` |
   | The new rule only where `headings` is not `plain` | (3), at `sectioned` with `plain` |
-  | The new rule below the one that restarts the counters | (3): *Table 2.3* for *Table 2.1* |
+  | The new rule below the one that restarts the counters | (3), under `plain`: *Table 2.3* for *Table 2.1* |
   | `it.body` with no block | (3): the heading loses its spacing |
-  | The block not sticky | (3), at the heading at the foot |
+  | The block not sticky | (3), at the three *N* of the heading at the foot |
 
 - **Close-out.** `README.md`: nothing. Its row for `book` says *"a title page"* and names no
   place for the date, and no line of it speaks of the other two. No golden and no sample is

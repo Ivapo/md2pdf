@@ -2,6 +2,47 @@
 
 Append-only. One heading per round, newest first.
 
+### Round 2 — Phase 25 only — 2026-12-31 — the same generalist, resumed with the author's changelog — **READY (converged)**
+
+Verdict: `READY`, zero blocking and nothing new. Phase 25's `reviewed` is set to 2026-12-31. The reviewer wrote the 64 documents
+of case (2) from the spec's words alone and found the name where the table puts it in every one, and alone in exactly 28 on the
+build before. Two non-blocking remarks on wording, both taken in: the heading at the foot stands under the lines *without* the
+citations, and the list of 70 entries is at one column.
+
+**Not measured at this point:** how long the gate takes in the build that `cargo test` uses, and the test suite with Phase 24's
+rule as its review left it.
+
+### Round 1 — Phase 25 only — 2026-12-31 — one fresh generalist with repo access — **NOT READY**
+
+Round 0: the phase produces the observable, three places on the page that move, and it is the right thing to build: the author saw
+each of the three on a page and decided how it should look.
+
+Two blocking findings, eleven non-blocking. All accepted.
+
+1. **Case (2)'s numbers belonged to a document the phase never described.** The *N* at which *References* stands alone depends on
+   how the lines are made, where the citations stand and how long an entry is; four natural readings gave four different sets.
+   Resolved: the document is written out, with the two entries of the suite's own `library`, and the numbers are measured on it.
+2. **Case (2) compared about 1,200 pages with an old build, in a file that has only one.** Resolved: the suite holds 64 documents,
+   the last *N* with room for the name and the first without, each with the page and the column where the name stands. Every *N*
+   against the build before is a script's, once, in case (5). The 64 are enough: *Below the name there is always a line* alone
+   would have passed a column break always, one block that cannot break, and a list that is sticky itself.
+
+Taken in as well, where a case could not fail or a sentence was wrong:
+- *Table 2.1* catches the rule in the wrong order only under `headings: plain`; a numbered `#` is handed on either way.
+- Case (4) ran headings that have a number, which never reach the new rule. It now runs Phase 24's documents without numbers.
+- Case (3) had no title of two lines with a number, so `set heading(hanging-indent: 0pt)` would have passed it.
+- The heading at the foot is named: a `##` without a number, at *N* = 51 and 52 in `article` and 40 in `press-release`.
+- A known cost was false: an entry longer than a page keeps the name over its first line. One was missing: a title without a
+  number is up to 4.2pt wider now, and can fit a line it just missed.
+- The rule on headings is written out in the scope.
+
+**Measured after the changes**, the looks of this phase against those of Phase 24, on one emitter: of the 1,216 documents 48
+change, 12 in each of the four mixes. Of the 64, 28 fail before and none after; with `sticky` in one look 16 and 12, with a column
+break always 36, with one block 28, with the list sticky 28. Phase 24's headings without a number: 96 move, by 4.2pt or 3.6pt to
+the left and in nothing else. The reviewer ran the 173 runs again, and the same twelve change.
+
+**Could each case fail?** Yes, after the changes above. **Size:** one plan-mode pass: four look files, about 20 lines, and tests.
+
 ### Round 2 — Phase 24 only — 2026-12-31 — the same generalist, resumed with the author's changelog — **READY (converged)**
 
 Verdict: `READY`, zero blocking and nothing new. Phase 24's `reviewed` is set to 2026-12-31. The reviewer read the pages of the
