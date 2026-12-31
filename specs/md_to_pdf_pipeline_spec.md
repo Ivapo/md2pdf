@@ -5091,6 +5091,10 @@ of the five hold no note.
 number, once, with the same number. A shape that cannot be done is an error that names the line,
 and never a silent loss.
 
+**Decided by the author, 2026-12-31, after the draft.** A page has one place for notes, at its foot.
+The author refused a second one, so no note stands under a diagram in a place of its own. **This
+phase is to be drafted again**, and nothing below is to be built as it stands.
+
 **The rule.** The float holds *references*, `#footnote(<fn-1>)`, which Typst sets rightly there.
 The notes themselves stand beside it:
 
