@@ -124,7 +124,7 @@ phases:
     cut: null
     by: null
   - name: "Phase 24 — a note or a line break inside a heading"
-    reviewed: null
+    reviewed: 2026-12-31
     shipped: null
     cut: null
     by: null
@@ -923,6 +923,16 @@ described.
 
   **RESOLVED (2026-12-31), in Phase 24**, which takes both defects: the words of such a heading
   go inside a content block, and a heading in a note is left out where the anchors are paired.
+- **OQ-18** — how does bold or slanted text that begins with a number and a full stop stay in
+  its line? *(defect in shipped work, found in Phase 24's review, measured 2026-12-31 on 0.5.0)*
+  `**1. One** two` prints *1. One*, and *two* on a line of its own; `Text *3. x* end.` takes three
+  lines. There is no error. The source is `#strong[1. One] two`: a content block begins a line to
+  Typst, and a number and a full stop there begin a numbered list. The escape rule looks at the
+  line in the buffer, and that begins with `#strong[`. It is in every look, in bold, slanted and
+  struck text, in a heading, in the text and wherever else those can stand. A link's text is right,
+  because it has a buffer of its own. In a chapter's title it does more: `# **1. One[^n]** two`
+  prints the note a second time on the contents page, because `bare` does not look inside a list. Answerable from the code; it needs a phase, and blocks
+  none. Phase 24 does not touch it.
 
 ## 4. Implementation phases
 
@@ -4669,6 +4679,13 @@ the heading, which is the second row.
 written inside a content block: `= #[One#footnote[Note.]<fn-1> two]`. Nothing in a content block
 ends the heading around it. Every other heading is written as today.
 
+**A number that begins the heading.** Straight after `= `, `1. One` is text to Typst. A content
+block begins a line, and there it is an item of a numbered list: the heading would hold a list,
+its bookmark would lose the *1.*, and `bare` would pass it by with its note inside. So where the
+block goes in and the heading's words begin with digits and a full stop, **that full stop gets a
+`\`**, as at the start of any other line: `= #[1\. One#footnote[Note.]<fn-1>]`. The other
+characters that mean something at the start of a line are escaped everywhere already.
+
 **Why the whole heading and not the label alone (decision, recorded).** A block around the note
 and its label, `#[#footnote[Note.]<fn-1>]`, was the first idea and it works. It is refused for
 two reasons. It ends in a `]`, so it is one more call that Phase 23's rule has to know, and it
@@ -4685,14 +4702,16 @@ to say what they say today.
   it, a soft break, a hard break and a note's first reference mark it, and the end arm takes it
   and puts `#[` in at that place and `]` at the end. A break or a note inside bold or link text
   marks it too, which changes the source and not the page. A heading in a note's text goes
-  through the same arms. This is the file's third insert. The one record it can move is an
+  through the same arms. The `\` of a number that begins the heading goes in with the `#[`, and
+  at no other time. This is the file's third insert. The one record it can move is an
   equation in the same heading, and that record is dead: a `]` stands after it now.
 - **Scope: a title set again**, in `core/assets/chapters.typ:bare`. A line break is dropped, as
   a note is. The newline after it is the space.
 - **Scope: the caption**, in `core/src/emit.rs:caption_words`. Once the name is off, a hard
   break at the end is one `\` with nothing after it. The author's own `\` is written as two. So
-  **an odd run of `\` at the end loses its last one, and an even run stays.** One place serves
-  an image, a table, a listing, a diagram and a group.
+  **an odd run of `\` at the end loses its last one, with the white space before it, until the
+  run is even or gone**: two hard breaks in a row leave two runs of one. An even run stays. One
+  place serves an image, a table, a listing, a diagram and a group.
 - **Scope: the anchors**, in `core/src/lib.rs:render`. **A compiled heading that stands inside a
   note is left out of the pairing**: its place in the generated source lies inside a call of
   `footnote`. The walk counts no such heading, so the two counts agree again, and what is left
@@ -4728,62 +4747,76 @@ contents page lists it. All of that stays.
   - A PDF with a note cited once at a heading's end keeps its page and changes its bytes: the
     heading loses the label `fn-1`, a named place in the file that nothing pointed at.
 
-- **Predictions**, measured on 2026-12-31 on a copy of `66e80f4` with the rule above: about 40
+- **Predictions**, measured on 2026-12-31 on a copy of `66e80f4` with the rule above: about 50
   lines in `emit.rs`, 20 in `lib.rs`, one in `chapters.typ`.
 
   1. No golden moves. In the whole suite one test fails, and it is the one that holds the old
      decision: `golden_test.rs:a_heading_inside_a_footnote_definition_withdraws_the_anchors`.
   2. Of the 173 runs of case (6) **none changes, in the source or in the PDF**.
-  3. The heading of two lines has its baselines, in pt from the top of the page: `article` 79.90
+  3. A `#` heading of two lines, *Title* and *second line*, the first thing in a document with
+     `headings: 2` and no title, has its baselines, in pt from the top of the page: `article` 79.90
      and 98.03, `press-release` 92.78 and 110.12, `book` 137.12 and 164.29, `novel` 219.18 and
-     246.88, `thesis` 189.95 and 218.17. The second line begins under the first word and not
-     under the number.
+     246.88, `thesis` 189.95 and 218.17. In `article` and
+     `press-release` the second line begins under the first word and not under the number, at `##`
+     too. In the chapter looks a `#` is set as its look sets one, flush left, centred or flush
+     right, and the second line of a `##` begins at the edge of the text, under the number, as a
+     long title's does today.
 
 - **Exit gate:** six cases. (1) to (5) are in `core/src/page_tests.rs`, **in all five looks,
   with the words and their places read from the compiled page** and the source compared as well.
   Every document has `headings: 2`. In the chapter looks it has `contents: 3` and a chapter
   longer than a page, and *reads* means the heading, the contents page and the line at the top.
 
-  (1) **A note in a heading.** `# One[^n] two`, `# [^n]One two`, `# One[^n][^m]`, `# One[^n]`
-  cited again in the text, `# One[^n] two[^n] three`, the same with `**bold**` and code around
-  them, and in a list and in a quote. The heading is one line with each number where it was
-  written, a note cited twice has one number, and the note's text stands once at the foot. The
-  two other places read *One two*, with no number. And straight after the note, first cited and
-  cited before: `\(two)`, `;` and `.md`, as written, with a `\` in the source after the second
-  reference only.
+  (1) **A note in a heading.** `# One[^n] two`, `# [^n]One two`, `# One[^n][^m]`, `# One[^n]` cited
+  again in the text, `# One[^n] two[^n] three`, `# 1. One[^n] two` and `# 2026. One[^n]` cited again
+  in the text, the same with `**bold**` and code around them (the bold after the number and not
+  around it, OQ-18), and in a list and in a quote. The heading is one line with each number where it
+  was written, a note cited twice has one number, and the note's text stands once at the foot. The
+  two other places read *One two*, with no number, and *1. One two* where the author typed the *1.*,
+  on one line, with a `\` before that full stop in the source. And straight after the note, first
+  cited and cited before: `\(two)`, `;` and `.md`, as written, with a `\` in the source after the
+  second reference only.
 
   All of (1) is at one column. At two, the text of a note in a chapter's title is Phase 26's.
 
   (2) **A line break in a heading.** `===` and `---`, plain and hard, the hard one as `\` and as
   two spaces; three lines; a note on each side of the break; a digit and a `(` first on the
-  second line; an image before the break. Plain is one line. Hard is the two lines of prediction
-  3. The other two places read *Title second line*, on one line.
+  second line; `2026\. Title` on the first; an image before the break. Plain is one line. Hard is
+  two lines, and the second begins where the second line of a long title of that level does:
+  prediction 3 has both levels, and its baselines hold for the document it names. The other two
+  places read *Title second line*, on one line.
 
-  (3) **A caption's break.** `\` and two spaces before `{#name}`, on an image, a table, a
-  listing, a diagram and a group: it compiles, the caption reads without the break, and a
-  reference reads its number. `\\` before the name prints one `\`, with the name on the same
-  line and on the next.
+  (3) **A caption's break.** `\` and two spaces before `{#name}`, on an image, a table, a listing, a
+  diagram and a group: it compiles, the caption reads without the break, and a reference reads its
+  number. The same with two hard breaks in a row before the name. `\\` before the name prints one
+  `\`, with the name on the same line and on the next.
 
   (4) **Anchors**, each heading's line and page, at one column and at two. `# Inside` in a note
-  cited: in the text; from a heading; twice; in a table's head that is set again on four pages;
-  in the abstract; under a diagram that floats over two columns. Then a note of over a page with
-  the heading in it, two such notes, and one whose heading has a break. **Each anchor names a
-  heading of the text and its own page**, and none names the note's line. In the chapter looks
-  the note's heading keeps its place, its number and its line on the contents page, and opens no
-  page.
+  cited: in the text; from a heading; twice; in a table's head that is set again on four pages; in
+  the abstract; under a diagram that floats over two columns. The same in a note whose heading
+  stands in a list and in a quote, `[^n]: - # Inside` and `[^n]: > # Inside`. Then a note of over a
+  page with the heading in it, two such notes, and one whose heading has a break. **Each anchor
+  names a heading of the text and its own page**, and none names the note's line. In the chapter
+  looks the note's heading keeps its place, its number and its line on the contents page, and opens
+  no page.
 
   (5) **What is right today, byte for byte in the source**, against the literal from the build
   before this phase: a note cited in the text and then in a heading; a break in the middle of a
   caption; a caption that ends in `\` with no name; notes in captions, cells and lists; a plain
-  heading, a `#` heading that ends in `\`. And on the page alone, since the source gains the
-  block: a note inside bold in a heading, a note once at a heading's end, a break inside bold in
-  a heading. **The bookmarks**, read from the PDF: *OneNote. two* and *Title second line*.
+  heading, `# 1. One`, a `#` heading that ends in `\`. And on the page alone, since the source gains
+  the block: a note inside bold in a heading, a note once at a heading's end, a break inside bold in
+  a heading. **The bookmarks**, by the heading's plain text, which is what Typst writes after the
+  heading's own number: *OneNote. two*, *Title second line* and, for `# 1. One[^n] two`, *1.
+  OneNote. two*.
 
-  (6) **The rest does not move.** Phase 23's case (6) again, the build at `66e80f4` against the
-  build after this phase, in two target directories: 88 files, 173 runs, 142 PDFs and 31
-  refusals, all equal. The old build must fail on case (1)'s second citation and the new one
+  (6) **The rest does not move.** Phase 23's case (6) again, over the text at `66e80f4`, the build
+  there against the build after this phase, in two target directories: 88 files, 173 runs, 142 PDFs
+  and 31 refusals, all equal. The old build must fail on case (1)'s second citation and the new one
   must accept it. **The public API and the frontmatter keys are unchanged**: `git diff` does not
   name `frontmatter.rs`, and no `pub` line of `lib.rs` changes.
+
+  No document in it has a note or a break in a heading, so it says that nothing else moved, and
+  the other five hold the change.
 
   **The wrong fixes, and the case that catches each.** All but the last were built into the
   prototype and run, and each failed there.
@@ -4791,6 +4824,10 @@ contents page lists it. All of that stays.
   | The wrong fix | Caught by |
   | --- | --- |
   | The block around the note alone | (2); and (1), at `\(two)`, `;` and `.md` |
+  | The block, and no `\` for a number that begins the heading | (1), at `# 1. One[^n] two`: the source, and the note set again in the two other places; (2), at `2026\. Title`; (5), at the bookmark |
+  | That `\` where no block goes in | (5), at `# 1. One` |
+  | One `\` off a caption's end and no more | (3), at two hard breaks |
+  | A note's heading known only where it stands directly in the note | (4), in a list and in a quote |
   | The block in every place, or around every heading | (5), and the goldens |
   | The block for a note and not for a break | (2) |
   | A heading that ends in its only note left as today | (1), at the note cited again below; (4), at the note cited from a heading |
@@ -4812,6 +4849,8 @@ contents page lists it. All of that stays.
   - *"A footnote reference is `#footnote[…]<fn-N>` at its first use"*: a heading that holds one
     is a block;
   - *"A hard break is a `\` before a newline"*: the same;
+  - *"A `.` is escaped when every character before it on the output line is a digit"*, under "The
+    escape rule": and in a heading that is a block, where the line begins with the block;
   - *"two inserts excepted"*, with *"One insert is … The other is"*: three;
   - *"the group is stripped from the buffer as its own escaped form"*: and a hard break before
     it;
@@ -4820,7 +4859,8 @@ contents page lists it. All of that stays.
     mismatch is real rather than defensive"*, with the reason after it: a heading in a note is
     left out first, and the count is a guard again.
 
-  The comments that say the same. In `emit.rs`: over `Walk.headings`, *"`md_to_pdf_with_anchors`
+  The comments that say the same. In `emit.rs`: over `escape_into`, *"One rule depends on
+  position"*; over `Walk.headings`, *"`md_to_pdf_with_anchors`
   guards that mismatch by count"*; over `Figure`, *"two inserts"*; in `caption_words`. In
   `lib.rs`: over `Anchor`, over `Rendered.anchors` and over `anchors_from`, *"The counts can
   genuinely differ"*; and over `the_zip_pairs_by_ordinal_and_withdraws_on_a_mismatch`, which
@@ -4835,7 +4875,10 @@ contents page lists it. All of that stays.
   every look, and one in a chapter's title at two columns. All are older than this phase. **They
   are Phase 26, in the same release.** An equation named inside a heading, and pointed at, is
   no PDF today. This phase does not set out to mend that: one shape compiles after it in
-  `article` and `press-release`, and the rest still fail.
+  `article` and `press-release`, and the rest still fail. **And bold or slanted text that begins
+  with a number and a full stop**: `**1. One** two` is a list item to Typst, in a heading and in
+  the text alike, and *two* falls to a line of its own. It is the fault of the number that begins
+  a block, in calls this phase does not touch, and it is older than this phase. OQ-18.
 
 ### Phase 25 — the date, the reference list's name and a heading without a number
 

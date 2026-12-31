@@ -2,6 +2,48 @@
 
 Append-only. One heading per round, newest first.
 
+### Round 2 — Phase 24 only — 2026-12-31 — the same generalist, resumed with the author's changelog — **READY (converged)**
+
+Verdict: `READY`, zero blocking and nothing new. Phase 24's `reviewed` is set to 2026-12-31. The reviewer read the pages of the
+documents they had doubted, and ran 13 more, among them `# 1&#46; One[^n] two`, a number of 23 digits, and
+`# 1. **a**.&eacute;t[^n] x`, where this `\` and Phase 23's late one meet. All are right.
+
+Two non-blocking remarks, both taken in: case (1) no longer asks for bold *around* the number, which stays broken, and OQ-18 names
+struck text and the note that prints twice on the contents page.
+
+**Not run at this point:** the test suite with the rule as the review left it. Prediction 1 is from the prototype before it.
+
+### Round 1 — Phase 24 only — 2026-12-31 — one fresh generalist with repo access — **NOT READY**
+
+Round 0: the phase produces the observable. The rest of a heading falls out of it today, and a note cited in a heading and again
+gives no PDF. It is the right thing to build because §2 promises that text arrives as it was written.
+
+One blocking finding, five non-blocking and one remark that needed no change. All accepted.
+
+1. **`# 1. One[^n]` would have become a numbered list inside its heading.** After `= ` a number and a full stop are text to
+   Typst, and at the start of a content block they begin a list. So the block, as drafted, broke a heading that is right today up
+   to its note: the bookmark lost the *1.*, and `bare` passed the list by, so the note printed again on the contents page. No case
+   had a number first in a heading, and no document in the repository has a note or a break in one, so nothing would have failed.
+   Resolved: that full stop gets a `\` when the block goes in, with documents in cases (1), (2) and (5) and two rows in the table.
+
+Taken in as well:
+- **Two hard breaks before a caption's name** still gave no PDF, because one `\` was dropped and not each. The rule repeats now.
+- **A note's heading inside a list or a quote in the note** was in no case, so a fix that looks a fixed way up would have passed.
+- Prediction 3 did not name its document and was silent on `##`. In the chapter looks the second line of a `##` begins at the edge
+  of the text, under the number, as a long title's does today.
+- The bookmark is the heading's plain text, after the number Typst writes. Case (6) names the text it runs over.
+
+**Measured after the changes**, on the prototype with them in, against `66e80f4`: 100 new documents in five looks and the
+reviewer's 145, all right; the 173 runs, 142 PDFs and 31 refusals, equal in source, PDF and marks. The four new wrong fixes were
+built in as switches, and each fails in the case its row names.
+
+**Found beside it and left out:** `**1. One** two` is broken today by the same reading of a number, everywhere bold, slanted or
+struck text can stand. It changes pages this phase does not predict, so it is OQ-18 and the author's to decide.
+
+**Could each case fail?** Yes. Case (6) can only say that nothing else moved, and the phase says so now. Six more wrong fixes were
+tried by reading, and each is caught or changes no page. **Size:** one plan-mode pass: four places, about 70 lines, and one table
+of documents.
+
 ### Implementation note — Phase 23 — 2026-12-28 — the gate held, and every prediction with it
 
 **The gate.** Cases (1) to (5) are seven tests in `core/src/page_tests.rs`: one each for (1), (2) and (5), two for (3), the
