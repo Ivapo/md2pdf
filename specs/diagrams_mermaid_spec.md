@@ -6,7 +6,7 @@ note: >
   process, the dialect allows a closed list of diagram types, and the look sizes it so
   its labels set at caption size, floating across the page when a column is too narrow.
 status: accepted
-last_updated: 2026-09-21
+last_updated: 2026-12-31
 
 phases:
   - name: "Phase 1 — flowcharts and sequence diagrams on the page"
@@ -450,6 +450,10 @@ rule is:
 4. **Wider than the page, it shrinks to the page.** No refusal. This was decided on
    2026-09-20, over refusing below a floor: a small diagram the author can see and fix
    is kinder than a document that will not convert. The README tells them how to fix it.
+
+> **CORRECTED 2026-12-31, by `mpdf-001` Phase 26.** Rule 3 is kept as it was written, and holds
+> for a caption without a footnote. A diagram whose caption holds one stands at the foot of the
+> page, with the note's text under it, or in its column where the two are taller than a page.
 
 **"Labels" means the renderer's 16 px text**, which is every node label in the five
 listed types, and what `label-px` below carries. Some secondary text is drawn smaller:

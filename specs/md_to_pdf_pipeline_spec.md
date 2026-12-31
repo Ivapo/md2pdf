@@ -133,6 +133,11 @@ phases:
     shipped: null
     cut: null
     by: null
+  - name: "Phase 26 — the text of every note prints"
+    reviewed: null
+    shipped: null
+    cut: null
+    by: null
 
 extends: null
 supersedes: null
@@ -4657,6 +4662,8 @@ the heading, which is the second row.
   contents page and in the line at the top of a page. Neither place carries a note's number.
 - A `#` in a note prints as it does today, and the document keeps its anchors.
 - A hard break with nothing after it but a caption's name is dropped.
+- A note's text stays in the PDF's own bookmark, as a known cost.
+- `# Title[^n] $$x$$` with `{#eq:one}` under it may become an error.
 
 **The rule.** The words of a heading that holds a line break or a note's first reference are
 written inside a content block: `= #[One#footnote[Note.]<fn-1> two]`. Nothing in a content block
@@ -4694,9 +4701,9 @@ to say what they say today.
 
 **Why not count the note's headings instead (decision, recorded).** It was built first. How
 often a note's heading is typeset is not the walk's to know. A note in a table's head is set
-again on every page the table runs over: four headings for one. And a note in an article's
-abstract, or under a diagram that floats over two columns in a book look, is not set at all:
-such a document has its anchors today and lost them.
+again on every page the table runs over: four headings for one. And until Phase 26 a note in
+an article's abstract, or under a diagram that floats over two columns, is not set at all: such
+a document has its anchors today and lost them.
 
 **A `#` inside a note, in the three book looks**, is no chapter and opens no page: it stands in
 the note at 14pt with the next number, the chapter after it is numbered one higher, and the
@@ -4705,9 +4712,9 @@ contents page lists it. All of that stays.
 **The PDF's own bookmarks** are Typst's, from the heading's plain text.
 - *A line break* is a space: *Title second line*, plain or hard. It is one because the newline
   after the break is still there; `#linebreak()` alone would give *Titlesecond line*.
-- *A note's text runs into the title*: `# One[^n] two` gives *OneNote. two*. **Known cost, and
-  not a new one**: a note at a heading's end gives *OneNote.* today. A second reference adds
-  nothing.
+- *A note's text runs into the title*: `# One[^n] two` gives *OneNote. two*. **Known cost,
+  accepted, and not a new one**: a note at a heading's end gives *OneNote.* today. A second
+  reference adds nothing.
 
 - **Known costs.**
   - **A break inside bold or link text in a heading** stands on two lines of the contents page
@@ -4715,7 +4722,7 @@ contents page lists it. All of that stays.
     does not move.
   - `# Title[^n] $$x$$` with `{#eq:one}` under it compiles today, because the equation fell out
     of the heading. It becomes the error *"name group with nothing to name"*, at the group's
-    line. An equation named from inside a heading does not compile today either.
+    line. Accepted. An equation named from inside a heading does not compile today either.
   - A caption that is a break and a name and no words becomes *"caption with no text"* at its
     line, where it was a Typst error.
   - A PDF with a note cited once at a heading's end keeps its page and changes its bytes: the
@@ -4744,6 +4751,8 @@ contents page lists it. All of that stays.
   two other places read *One two*, with no number. And straight after the note, first cited and
   cited before: `\(two)`, `;` and `.md`, as written, with a `\` in the source after the second
   reference only.
+
+  All of (1) is at one column. At two, the text of a note in a chapter's title is Phase 26's.
 
   (2) **A line break in a heading.** `===` and `---`, plain and hard, the hard one as `\` and as
   two spaces; three lines; a note on each side of the break; a digit and a `(` first on the
@@ -4821,10 +4830,10 @@ contents page lists it. All of that stays.
   **Letur:** nothing to change. It takes the fix with the release. **Commit plan: two commits,
   one push**: `fix(mpdf-001)` with the README, then `spec(mpdf-001)`.
 
-- **Not in this phase.** A note in an `article`'s abstract prints its number and **its text is
-  on no page, with no error**. So does a note under a diagram that floats over two columns in a
-  chapter look. Both are older than this phase, and the abstract is right in the other four
-  looks. They want a phase of their own. An equation named inside a heading, and pointed at, is
+- **Not in this phase.** Three notes print their number and **their text is on no page, with no
+  error**: one in an `article`'s abstract, one under a diagram that floats over two columns, in
+  every look, and one in a chapter's title at two columns. All are older than this phase. **They
+  are Phase 26, in the same release.** An equation named inside a heading, and pointed at, is
   no PDF today. This phase does not set out to mend that: one shape compiles after it in
   `article` and `press-release`, and the rest still fail.
 
@@ -4859,7 +4868,7 @@ request named**: under `figures: sectioned` with `headings: plain` every heading
   affiliations, as in `thesis`. In `book` the affiliations stay at the foot under their thin
   line, and without one there is no line there.
 - ***References* stays with the start of its list.**
-- **A heading without a number starts at the text's edge.**
+- **A heading without a number starts at the text's edge**, under `figures: sectioned` too.
 
 - **Scope: `core/assets/book.typ:front-page`.** The date, in its 11pt, is a block 0.7cm under
   what is above it, straight after the authors. The free height, the line and the affiliations
@@ -4995,10 +5004,194 @@ under `book`'s title and not 0.7, because the title's own distance is the larger
   24 has not moved it already.
 
   **Letur:** nothing to change. It takes the looks with the release. **Commit plan: two commits,
-  one push**: `fix(mpdf-001)`, then `spec(mpdf-001)`. **The release follows as its own step**,
-  for both phases.
+  one push**: `fix(mpdf-001)`, then `spec(mpdf-001)`. **The release follows Phase 26**, for
+  the three phases.
 
-- **Not in this phase**: the two lost notes of Phase 24's last paragraph.
+- **Not in this phase**: the lost notes of Phase 24's last paragraph. They are Phase 26.
+
+### Phase 26 — the text of every note prints
+
+*Produces the observable: yes — text the author wrote, and that is on no page today, is in the
+PDF.*
+
+**Drafted 2026-12-31**, at the author's request, for the same release as Phases 24 and 25 and
+after them.
+
+- **Step 0.** Yes, one: where a diagram with a note stands. **Step 1.** It narrows one rule of
+  `mpdf-012`, where such a diagram floats, and removes no phase, so that rule gets a dated
+  `CORRECTED` note. **Step 2.** Notes and the looks are this spec's.
+
+**The fault.** The number prints, the text does not, and there is no error. Measured on
+`66e80f4`, a note in every place that can hold one, in five looks, at one and two columns, 21 of
+250 documents:
+
+| The note stands in | Look | Columns |
+| --- | --- | --- |
+| the abstract | `article` | one and two |
+| the caption of a diagram that floats over both columns | all five | two |
+| a chapter's title | `book`, `novel`, `thesis` | two |
+
+Of a long note the part that runs on to the next column can print without its beginning. Where
+the lost text declares a name that is pointed at, there is no PDF. **Every other place is right**:
+the text, `##` and deeper, bold, links, lists, tasks, quotes, a table's head and cells, the
+captions of a table, an image, a listing, a group and a diagram in its column, and the abstract
+in the other four looks. Keywords refuse a note, and the frontmatter holds none.
+
+**The cause is Typst's**: `place(scope: "parent", float: true)`, typst#5765, open since 0.12 and
+in 0.15.1, the version in `Cargo.lock`. Typst sets the note at the foot of the column, then
+starts the page again to make room for the float, and forgets the column's notes. Typst's
+documentation does not mention it. The looks have five such floats: the title block, the
+abstract and the keywords in `article`, a chapter's opening in two columns, and the diagram. Two
+of the five hold no note.
+
+**Decided by the author, 2026-12-31.** The text stands at the foot of the page that carries the
+number, once, with the same number. A shape that cannot be done is an error that names the line,
+and never a silent loss.
+
+**The rule.** The float holds *references*, `#footnote(<fn-1>)`, which Typst sets rightly there.
+The notes themselves stand beside it:
+
+- **The abstract and a chapter's title** open a page. Their notes stand right after the float, in
+  a float of no size in the first column, and Typst sets them **at the foot of the first
+  column**, before the notes of the text. In `article` that is after the last float of the front
+  matter, keywords included.
+- **A diagram with a note in its caption stands at the foot of the page**, and its float ends
+  with the note's line and the note's text, over both columns, in the size, the gaps and the
+  indent of any other note. The feet of the columns are above it. If the diagram and its notes
+  are taller than a page, it stays in its column, shrunk, and the note is an ordinary one.
+
+**Why the diagram goes to the foot (decision, recorded).** Leaving it where it floats today, with
+its note at the foot of a column, was built and is refused. The float is set on one page, and
+what follows it in the source can begin on the next. Over 1,356 documents that differ by one line
+of text, 55 had the text one page after the number. In one float the two cannot part.
+
+- **Scope: a new file, `core/assets/notes.typ`**, about 60 lines, that `template.typ`,
+  `press-release.typ` and `chapters.typ` import. It finds the notes in some content, writes the
+  content again with references, and sets the notes in the two ways above. `core/src/lib.rs`
+  binds it beside `chapters.typ`, and it is no look.
+- **Scope: the looks.** `abstract` and the end of `template` in `template.typ`; `begin` in
+  `chapters.typ`; `diagram` in all three. And two rules on notes in all three: one keeps Typst
+  from setting a diagram's note a second time, and one gives the number of such a note a link to
+  its text. Typst's own link leads to page 1, as it does today for every lost note.
+- **Unchanged:** `core/src/emit.rs`, `book.typ`, `novel.typ`, `thesis.typ`, and every float
+  without a note, which runs the code it runs today.
+
+**What a reader sees of the order.** The numbers follow the source. A note in an abstract or a
+chapter's title comes before those of its page, in the same list. One under a diagram between two
+notes of the text is 2, where the column's foot above it shows 1 and 3.
+
+- **Known costs.**
+  - A diagram with a note in its caption no longer floats to the head of a page.
+  - Two such diagrams on one page each keep their own notes, so the first one's text stands over
+    the second diagram.
+  - An abstract that fills its page to the last two lines leaves no room for a note. Its text
+    begins on the next page. Measured: 52 to 54 lines under a title and an author, and an
+    abstract that is itself longer than a page.
+  - A `#` inside one of these notes prints now, so it is in the bookmarks, and in the chapter
+    looks it takes a number and a line on the contents page, as Phase 24 says of every other.
+
+- **Predictions**, measured on 2026-12-31 on a copy of `66e80f4` with Phases 24 and 25 and the
+  rule above.
+
+  1. **No golden and no fixture is edited**, no source the emitter writes changes, and in the
+     whole suite no test fails beside the two that Phases 24 and 25 turn round.
+  2. **Of the 173 runs of Phase 23's case (6) none changes**, in the source or in the PDF, byte
+     for byte. No document in the repository has a note in one of the three places.
+  3. Baselines in pt from the top, at two columns, for a note of one line. *Text* is a note of
+     the text on the same page:
+
+     | | The float's note | Text's note |
+     | --- | --- | --- |
+     | abstract, `article` | 760.43 | 771.02 |
+     | chapter's title, `book`, `novel`, `thesis` | 731.02 | 742.68 |
+     | diagram, `article` | 771.02, under the caption at 746.43 | 699.99 |
+     | diagram, `press-release` | 756.85, under 732.00 | 684.26 |
+     | diagram, the chapter looks | 742.68, under 713.42 | 666.88 |
+
+- **Exit gate:** six cases, (1) to (5) in `core/src/page_tests.rs`, **read from the compiled
+  page**: each note's words, once and whole, its number, its page and its place, and the same
+  number and page at its mark.
+
+  (1) **Every place, five looks, one and two columns**: the table above, and the whole list of
+  what is right today, which keeps its page mark for mark.
+
+  (2) **The shapes of a note**, in the abstract, a chapter's title and a floating diagram: two in
+  one float; two with nothing between; inside bold, a link, and emphasis with strikethrough; 300
+  words, and 1,500; two paragraphs, `spaced` and `indented`; code, a formula, an image and a
+  citation; a named equation and a named table that the text points at; cited again in the text;
+  **first cited in the text and then in the float**, which is right today and stays; keywords
+  over and under the abstract, with the note of 1,500 words too. The numbers on a page run from 1
+  without a gap.
+
+  (3) **The float and the page.** A floating diagram after text of every length over a page, one
+  line at a time, with nothing, a heading or a table before it, a note of one line and one of 60
+  words, with and without a note in the text after it, in five looks. The text is on the page of
+  the number and is the last thing on it, and **no note's line stands without a note under it**.
+  Two diagrams with notes, and one with and one without.
+
+  (4) **What is not the note does not move**: the abstract, the opening and the text above the
+  foot, against the build after Phase 25. The same documents without the note are equal to it
+  byte for byte, source and PDF.
+
+  (5) **Anchors, bookmarks and links.** Phase 24's case (4) again, `# Inside` in the abstract and
+  under a floating diagram, and now in a chapter's title at two columns: the text prints, each
+  anchor names a heading of the text and its own page, and none names the note's line. In the
+  chapter looks the heading opens no page. The line at the top and the contents page carry no
+  number. The number in the float, and one cited again, link to the page of the text.
+
+  (6) **The rest does not move.** The build after Phase 25 against the build after this phase,
+  over the 173 runs, in two target directories: all equal. `git diff` names no
+  `frontmatter.rs` and no `emit.rs`, and no `pub` line of `lib.rs` changes: **the frontmatter
+  keys and the public API are unchanged.** The author looks at one page of each of the three.
+
+  **The wrong fixes, and the case that catches each.** All were built into the prototype and run.
+
+  | The wrong fix | Caught by |
+  | --- | --- |
+  | The abstract and the diagram alone | (1), at a chapter's title; (2), at the named equation |
+  | The abstract in its column and not over both | (4) |
+  | The diagram left where it floats, its note in a column's foot | (3), text a page after its number |
+  | The note under the caption, wherever the diagram floats | (3), not the last thing on the page |
+  | The note left inside the diagram's float | (3), a note's line with nothing under it; (5), the link |
+  | No rule against the second setting | (2), 300 words twice, and a citation that is no PDF |
+  | No limit on the height | (2), 1,500 words, off the top of the page |
+  | The diagram's note drawn by hand, not as Typst's entry | (1), its place; (5), `# Inside`, no PDF in the chapter looks |
+  | Notes looked for in the text and not inside bold or a link | (2) |
+  | The notes in the flow and not in a float of no size | (4), the text under it moves |
+  | The abstract's notes before the keywords | (2), 1,500 words, most of them twice |
+  | No rule for the link | (5), page 1 |
+
+- **Close-out.** `README.md`: under "Footnotes", that a note in the abstract or in a chapter's
+  title stands at the foot of the first column; under diagrams, at *"a captioned diagram floats
+  across the whole page"*, that one with a note in its caption stands at the foot of the page
+  with the note under it; under "looks", `notes.typ` beside `chapters.typ`, as no look.
+  *"the numbers are Typst's: they run in the order the notes appear on the page"* is not true of
+  a diagram's note, today either: they run in the order of the text.
+
+  `rules/pipeline.md` is at its cap, so **`max_lines` moves to the measured count**, and
+  `sources` gains `core/assets/notes.typ`. These sentences stop being true or whole:
+  - *"A footnote gets no rule"*, with *"the column, not the page"*: two rules, and three places;
+  - *"Typst numbers footnotes in placement order"*: in the order of the source, for a float;
+  - *"a captioned diagram floats across the page (`placement: auto, scope: "parent"`)"*: one with
+    a note is at the foot;
+  - *"in two columns inside a float over both"*, of a chapter's opening, and *"the article look
+    floats each"*, of the abstract: the notes stand beside it;
+  - in the table of paragraph rules, *"in `show footnote.entry`"*: one more rule stands there;
+  - *"the file the chapter looks share"* and *"The prelude and `chapters.typ` are bound beside the
+    looks"*, under "The world": a third file.
+
+  The comments: over `abstract`, over `diagram`, rule 3, in the three files, and over `begin`; and
+  over `TypstWorld` and its fields in `lib.rs`.
+
+  **Letur:** nothing to change. It takes the looks with the release. **Commit plan: two commits,
+  one push**: `fix(mpdf-001)` with the README, then `spec(mpdf-001)`. **The release follows as
+  its own step**, for the three phases.
+
+- **Not in this phase.** A note *of the text* that runs over the end of its column, with a
+  diagram that floats after it in the same column, prints a part of its text twice. It is the
+  same loop in Typst, it loses nothing, and it is older than this phase. 25 of 252 documents made
+  to find it show it, all with a note of 400 words or more. And a note of 1,500 words in a heading
+  that does not float can begin on the page before its number, today and after.
 
 
 <!--
