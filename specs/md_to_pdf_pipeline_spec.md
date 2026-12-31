@@ -5,7 +5,7 @@ note: >
   The core .md → .pdf pipeline: pulldown-cmark parses, a hand-written emitter maps
   events to Typst markup, and embedded Typst compiles the PDF, behind a CLI.
 status: accepted
-last_updated: 2026-12-29
+last_updated: 2026-12-31
 
 phases:
   - name: "Phase 1 — end-to-end pipeline behind a CLI"
@@ -121,6 +121,16 @@ phases:
   - name: "Phase 23 — text straight after bold, code, a link and the like"
     reviewed: 2026-12-28
     shipped: 2026-12-28
+    cut: null
+    by: null
+  - name: "Phase 24 — a note or a line break inside a heading"
+    reviewed: null
+    shipped: null
+    cut: null
+    by: null
+  - name: "Phase 25 — the date, the reference list's name and a heading without a number"
+    reviewed: null
+    shipped: null
     cut: null
     by: null
 
@@ -905,6 +915,9 @@ described.
   them. **Decided by the author on 2026-12-27: the footnote inside a heading gets a phase
   of its own, after the release those four go out in.** Open is how it is fixed, and
   whether the second defect goes with it.
+
+  **RESOLVED (2026-12-31), in Phase 24**, which takes both defects: the words of such a heading
+  go inside a content block, and a heading in a note is left out where the anchors are paired.
 
 ## 4. Implementation phases
 
@@ -3453,6 +3466,10 @@ them and does not pick others. Where a value is not listed, it is the article's.
 | Line at the top | The title at the left in 9.5pt, and under it, at 0.45em of the text's 11pt, a 0.4pt line across the page. |
 | Abstract | Its name is the chapter opening with no label. With keywords above it, 1cm more than the 0.6em stands between them. |
 
+> **CORRECTED 2026-12-31, by Phase 25.** The row *Title page* is kept as it was written. The
+> date no longer stands at the foot: it is 0.7cm under the authors, and the line at the foot is
+> there only with an affiliation.
+
 > **CORRECTED 2026-12-27, after the build.** The row *Chapter opening* puts 0.5cm between
 > the title and the line. Under a chapter's title the page has 0.66cm, and 0.5cm holds
 > under *Abstract* and *References*. The page is right. A chapter's opening is drawn inside
@@ -3723,6 +3740,10 @@ regular where nothing else is said.
 | Chapter opening | Centred, 2.6cm under the top of the text. *Chapter 1* in 13pt small capitals, tracking 0.08em; 0.75cm; the title in 25pt, leading 0.45em; 1.1cm **and the space after an opening**. | Flush right, 1.6cm under the top of the text. *Chapter 1* in 17pt italic; 0.6cm; the title in 27pt bold, leading 0.4em; **0.66cm under a chapter's title, 0.6cm under *References***; a 0.5pt line across the page; 1cm **and the space after an opening**. |
 | Line at the top | The title alone, centred, 10pt italic. No number and no rule. | In 10pt, *Chapter 1* at the left and the title in italics at the right; under them, at 0.45em of the text's 11pt, a 0.4pt line across the page. Where there is no number the title stands alone at the right. |
 | Abstract and keywords | 85% of the text's width, centred on the page, the words set as the shared file sets them. The name is `small-name`. | as `novel` |
+
+> **CORRECTED 2026-12-31, by Phase 25.** `novel`'s *Title page* is kept as it was written, and so
+> are the three rows `D` 742.68 in case (2) below. The date no longer stands at the foot of the
+> text: it is 1.1cm under the affiliations, as in `thesis`, and brings that distance itself.
 
 On a title page the lines around or under the title are there only with a title. Each of the
 authors, the affiliations and `thesis`'s date brings the distance above it, so an absent
@@ -4601,6 +4622,383 @@ one, and the `;` between two terms is never escaped.
 
 - **Not in this phase**: a footnote in a heading (OQ-17), a hard line break in a heading, and an
   article's *References* alone at the foot of a page. A later phase takes those.
+
+### Phase 24 — a note or a line break inside a heading
+
+*Produces the observable: yes — `# One[^n] two` is one heading in the PDF, and a document whose
+note is first cited in a heading and cited again becomes a PDF at all.*
+
+**Drafted 2026-12-31**, at the author's request, after 0.5.0. It answers OQ-17.
+
+- **Step 0.** Yes, small ones: what a line break in a heading becomes, and which headings give
+  an anchor. **Step 1.** It contradicts nothing: §2 promises that text reaches the PDF as
+  written, and here it does not. **Step 2.** Headings, notes and the escape rule are this
+  spec's. The caption's break is `mpdf-005`'s construct, and comes along because it is the same
+  fault, a line break Typst reads otherwise than the author, and one line of code.
+
+**The faults**, each in every look, measured on `66e80f4`:
+
+| The author writes | What comes out |
+| --- | --- |
+| `# One[^n] two`, `# [^n]One`, `# One[^n][^m]` | the heading ends after the first note, and the rest is a paragraph |
+| `# One[^n]` and `[^n]` again below; `# One[^n] two[^n]` | no PDF: *"referenced element should be a footnote"* |
+| `Title`, a line break, `second`, `===` or `---` | the heading is *Title*, and *second* is a paragraph |
+| `text[^n]` with `[^n]: # Inside` | the page is right, and the document has no anchor |
+| `: A caption\` and `{#fig:x}` on the next line | no PDF: *"unclosed delimiter"* |
+
+The first three are one fault. A Typst heading written with `=` ends at a line's end and at a
+label, and the emitter writes a label after a note's first reference. The label then lands on
+the heading, which is the second row.
+
+**Decided by the author, 2026-12-31**
+
+- The heading is whole, with each number where it was written and one number for one note.
+- A plain line break is a space. A hard one gives a heading of two lines, and a space on the
+  contents page and in the line at the top of a page. Neither place carries a note's number.
+- A `#` in a note prints as it does today, and the document keeps its anchors.
+- A hard break with nothing after it but a caption's name is dropped.
+
+**The rule.** The words of a heading that holds a line break or a note's first reference are
+written inside a content block: `= #[One#footnote[Note.]<fn-1> two]`. Nothing in a content block
+ends the heading around it. Every other heading is written as today.
+
+**Why the whole heading and not the label alone (decision, recorded).** A block around the note
+and its label, `#[#footnote[Note.]<fn-1>]`, was the first idea and it works. It is refused for
+two reasons. It ends in a `]`, so it is one more call that Phase 23's rule has to know, and it
+does nothing for a line break. Here the note keeps its bytes, its label still ends the call, and
+the block's own `]` has only the line's end after it. So **Phase 23's rule does not change**,
+and one rule answers three rows.
+
+**Why headings only (decision, recorded).** Nowhere else does a label or a line break end
+anything. Writing it everywhere moves goldens, five for the note alone and more for the heading,
+to say what they say today.
+
+- **Scope: the heading**, in `core/src/emit.rs`. `Walk` gains `heading`: where the open
+  heading's words begin in its buffer, and whether it holds one of the two. The start arm sets
+  it, a soft break, a hard break and a note's first reference mark it, and the end arm takes it
+  and puts `#[` in at that place and `]` at the end. A break or a note inside bold or link text
+  marks it too, which changes the source and not the page. A heading in a note's text goes
+  through the same arms. This is the file's third insert. The one record it can move is an
+  equation in the same heading, and that record is dead: a `]` stands after it now.
+- **Scope: a title set again**, in `core/assets/chapters.typ:bare`. A line break is dropped, as
+  a note is. The newline after it is the space.
+- **Scope: the caption**, in `core/src/emit.rs:caption_words`. Once the name is off, a hard
+  break at the end is one `\` with nothing after it. The author's own `\` is written as two. So
+  **an odd run of `\` at the end loses its last one, and an even run stays.** One place serves
+  an image, a table, a listing, a diagram and a group.
+- **Scope: the anchors**, in `core/src/lib.rs:render`. **A compiled heading that stands inside a
+  note is left out of the pairing**: its place in the generated source lies inside a call of
+  `footnote`. The walk counts no such heading, so the two counts agree again, and what is left
+  is in the walk's order. A heading in a note gets no anchor of its own. The count check in
+  `anchors_from` stays.
+
+**Why not count the note's headings instead (decision, recorded).** It was built first. How
+often a note's heading is typeset is not the walk's to know. A note in a table's head is set
+again on every page the table runs over: four headings for one. And a note in an article's
+abstract, or under a diagram that floats over two columns in a book look, is not set at all:
+such a document has its anchors today and lost them.
+
+**A `#` inside a note, in the three book looks**, is no chapter and opens no page: it stands in
+the note at 14pt with the next number, the chapter after it is numbered one higher, and the
+contents page lists it. All of that stays.
+
+**The PDF's own bookmarks** are Typst's, from the heading's plain text.
+- *A line break* is a space: *Title second line*, plain or hard. It is one because the newline
+  after the break is still there; `#linebreak()` alone would give *Titlesecond line*.
+- *A note's text runs into the title*: `# One[^n] two` gives *OneNote. two*. **Known cost, and
+  not a new one**: a note at a heading's end gives *OneNote.* today. A second reference adds
+  nothing.
+
+- **Known costs.**
+  - **A break inside bold or link text in a heading** stands on two lines of the contents page
+    and of the line at the top today. It becomes a space there, as decided. The heading itself
+    does not move.
+  - `# Title[^n] $$x$$` with `{#eq:one}` under it compiles today, because the equation fell out
+    of the heading. It becomes the error *"name group with nothing to name"*, at the group's
+    line. An equation named from inside a heading does not compile today either.
+  - A caption that is a break and a name and no words becomes *"caption with no text"* at its
+    line, where it was a Typst error.
+  - A PDF with a note cited once at a heading's end keeps its page and changes its bytes: the
+    heading loses the label `fn-1`, a named place in the file that nothing pointed at.
+
+- **Predictions**, measured on 2026-12-31 on a copy of `66e80f4` with the rule above: about 40
+  lines in `emit.rs`, 20 in `lib.rs`, one in `chapters.typ`.
+
+  1. No golden moves. In the whole suite one test fails, and it is the one that holds the old
+     decision: `golden_test.rs:a_heading_inside_a_footnote_definition_withdraws_the_anchors`.
+  2. Of the 173 runs of case (6) **none changes, in the source or in the PDF**.
+  3. The heading of two lines has its baselines, in pt from the top of the page: `article` 79.90
+     and 98.03, `press-release` 92.78 and 110.12, `book` 137.12 and 164.29, `novel` 219.18 and
+     246.88, `thesis` 189.95 and 218.17. The second line begins under the first word and not
+     under the number.
+
+- **Exit gate:** six cases. (1) to (5) are in `core/src/page_tests.rs`, **in all five looks,
+  with the words and their places read from the compiled page** and the source compared as well.
+  Every document has `headings: 2`. In the chapter looks it has `contents: 3` and a chapter
+  longer than a page, and *reads* means the heading, the contents page and the line at the top.
+
+  (1) **A note in a heading.** `# One[^n] two`, `# [^n]One two`, `# One[^n][^m]`, `# One[^n]`
+  cited again in the text, `# One[^n] two[^n] three`, the same with `**bold**` and code around
+  them, and in a list and in a quote. The heading is one line with each number where it was
+  written, a note cited twice has one number, and the note's text stands once at the foot. The
+  two other places read *One two*, with no number. And straight after the note, first cited and
+  cited before: `\(two)`, `;` and `.md`, as written, with a `\` in the source after the second
+  reference only.
+
+  (2) **A line break in a heading.** `===` and `---`, plain and hard, the hard one as `\` and as
+  two spaces; three lines; a note on each side of the break; a digit and a `(` first on the
+  second line; an image before the break. Plain is one line. Hard is the two lines of prediction
+  3. The other two places read *Title second line*, on one line.
+
+  (3) **A caption's break.** `\` and two spaces before `{#name}`, on an image, a table, a
+  listing, a diagram and a group: it compiles, the caption reads without the break, and a
+  reference reads its number. `\\` before the name prints one `\`, with the name on the same
+  line and on the next.
+
+  (4) **Anchors**, each heading's line and page, at one column and at two. `# Inside` in a note
+  cited: in the text; from a heading; twice; in a table's head that is set again on four pages;
+  in the abstract; under a diagram that floats over two columns. Then a note of over a page with
+  the heading in it, two such notes, and one whose heading has a break. **Each anchor names a
+  heading of the text and its own page**, and none names the note's line. In the chapter looks
+  the note's heading keeps its place, its number and its line on the contents page, and opens no
+  page.
+
+  (5) **What is right today, byte for byte in the source**, against the literal from the build
+  before this phase: a note cited in the text and then in a heading; a break in the middle of a
+  caption; a caption that ends in `\` with no name; notes in captions, cells and lists; a plain
+  heading, a `#` heading that ends in `\`. And on the page alone, since the source gains the
+  block: a note inside bold in a heading, a note once at a heading's end, a break inside bold in
+  a heading. **The bookmarks**, read from the PDF: *OneNote. two* and *Title second line*.
+
+  (6) **The rest does not move.** Phase 23's case (6) again, the build at `66e80f4` against the
+  build after this phase, in two target directories: 88 files, 173 runs, 142 PDFs and 31
+  refusals, all equal. The old build must fail on case (1)'s second citation and the new one
+  must accept it. **The public API and the frontmatter keys are unchanged**: `git diff` does not
+  name `frontmatter.rs`, and no `pub` line of `lib.rs` changes.
+
+  **The wrong fixes, and the case that catches each.** All but the last were built into the
+  prototype and run, and each failed there.
+
+  | The wrong fix | Caught by |
+  | --- | --- |
+  | The block around the note alone | (2); and (1), at `\(two)`, `;` and `.md` |
+  | The block in every place, or around every heading | (5), and the goldens |
+  | The block for a note and not for a break | (2) |
+  | A heading that ends in its only note left as today | (1), at the note cited again below; (4), at the note cited from a heading |
+  | A plain break written as a hard one | (2), bold text included |
+  | A hard break written as a space | (2), and a break inside bold |
+  | A hard break written as `#linebreak()` | (5), at the bookmark *Titlesecond line*; (2), at the `(` |
+  | `bare` left as it is | (2), on the contents page and in the line at the top |
+  | Every `\` at a caption's end dropped, or always one | (3), at `\\` before the name |
+  | The compiled headings cut to the walk's count | (4): a line paired with a wrong page |
+  | The note's headings counted and paired in the source's order | (4), at the abstract and the floating diagram |
+  | A note's heading given an anchor of its own | (4) |
+
+- **Close-out.** `README.md`: under "Footnotes", that a note may stand in a heading and that the
+  contents page leaves its number out. Nothing there becomes false. No sample changes. The
+  failing test is turned round and renamed: it holds that the anchors stay.
+
+  `rules/pipeline.md` is at its cap of 1576, so **`max_lines` moves to the measured count**.
+  These sentences stop being true or whole:
+  - *"A footnote reference is `#footnote[…]<fn-N>` at its first use"*: a heading that holds one
+    is a block;
+  - *"A hard break is a `\` before a newline"*: the same;
+  - *"two inserts excepted"*, with *"One insert is … The other is"*: three;
+  - *"the group is stripped from the buffer as its own escaped form"*: and a hard break before
+    it;
+  - *"goes through `bare`, which drops its footnotes and citations"*: and line breaks;
+  - under "The heading anchors", *"the Nth markdown heading is the Nth compiled one"* and *"The
+    mismatch is real rather than defensive"*, with the reason after it: a heading in a note is
+    left out first, and the count is a guard again.
+
+  The comments that say the same. In `emit.rs`: over `Walk.headings`, *"`md_to_pdf_with_anchors`
+  guards that mismatch by count"*; over `Figure`, *"two inserts"*; in `caption_words`. In
+  `lib.rs`: over `Anchor`, over `Rendered.anchors` and over `anchors_from`, *"The counts can
+  genuinely differ"*; and over `the_zip_pairs_by_ordinal_and_withdraws_on_a_mismatch`, which
+  names the renamed test. In `chapters.typ`, over `bare`. In `golden_test.rs`, over the turned
+  test. In `page_tests.rs`, *"Phases 19 to 23"*.
+
+  **Letur:** nothing to change. It takes the fix with the release. **Commit plan: two commits,
+  one push**: `fix(mpdf-001)` with the README, then `spec(mpdf-001)`.
+
+- **Not in this phase.** A note in an `article`'s abstract prints its number and **its text is
+  on no page, with no error**. So does a note under a diagram that floats over two columns in a
+  chapter look. Both are older than this phase, and the abstract is right in the other four
+  looks. They want a phase of their own. An equation named inside a heading, and pointed at, is
+  no PDF today. This phase does not set out to mend that: one shape compiles after it in
+  `article` and `press-release`, and the rest still fail.
+
+### Phase 25 — the date, the reference list's name and a heading without a number
+
+*Produces the observable: yes — three places on the page move, each in two looks.*
+
+**Drafted 2026-12-31**, at the author's request, for the same release as Phase 24 and after it.
+
+- **Step 0.** Yes: where the date stands is a decision, and Phases 19 and 20 took it otherwise.
+  **Step 1.** It contradicts a value of those two and removes no phase, so each of the two
+  tables gets a dated `CORRECTED` note, on Phase 17's precedent. **Step 2.** The looks are this
+  spec's. The reference list's name is `mpdf-007`'s, and comes along as one word in two files.
+
+**The faults**, measured on `66e80f4`:
+
+| Look | What is wrong |
+| --- | --- |
+| `book`, `novel` | the date stands at the foot of the title page, at 742.68, where a page number would be |
+| `article`, `press-release` | *References* can stand alone at the foot of a page or a column, with its list on the next |
+| `article`, `press-release` | a heading without a number, in a document where headings are counted, starts right of the text |
+
+The third is 3.6pt at level 2 and 3.0pt at level 3 in `article`, and 3.6pt at both in
+`press-release`, under `headings: 1`. The cause is Typst's: a numbering that answers nothing
+still gets the 0.3em that separate it from the title. **So it is in one more place than the
+request named**: under `figures: sectioned` with `headings: plain` every heading is shifted, a
+`#` too, by 4.2pt in `article` and 3.6pt in `press-release`. One rule answers both.
+
+**Decided by the author, 2026-12-31**
+
+- **The date stands under the authors**, 0.7cm under in `book`, and 1.1cm in `novel`, after the
+  affiliations, as in `thesis`. In `book` the affiliations stay at the foot under their thin
+  line, and without one there is no line there.
+- ***References* stays with the start of its list.**
+- **A heading without a number starts at the text's edge.**
+
+- **Scope: `core/assets/book.typ:front-page`.** The date, in its 11pt, is a block 0.7cm under
+  what is above it, straight after the authors. The free height, the line and the affiliations
+  come after it, all three only with an affiliation.
+- **Scope: `core/assets/novel.typ:front-page`.** The free height goes. The date, in its 12pt, is
+  a block 1.1cm under what is above it.
+- **Scope: `core/assets/template.typ` and `core/assets/press-release.typ`.** The block that
+  holds *References* gets `sticky: true`, which is what Typst's own headings have. And one new
+  rule on headings: it asks the numbering for its answer, and where that is empty sets
+  `block(it.body)`, which takes the spacing `show heading: set block(…)` gives. It stands
+  **above** the rule that restarts the figure counters, because the later rule runs first and
+  must hand the heading on.
+- **Unchanged:** `thesis.typ`, `chapters.typ`, and all of `core/src` but its tests.
+
+**What each title page gives.** Baselines in pt from the top; the thick line, 227.91, and
+`book`'s title, 276.64, and `novel`'s title, 292.69, and line, 332.37, are where they were. *T*
+is the title, *A* the authors, *B* one affiliation, *D* the date.
+
+| Written | `book`: A | D | thin line, B | `novel`: A | B | D |
+| --- | --- | --- | --- | --- | --- | --- |
+| T A B D | 314.85 | 341.93 | 721.27, 742.68 | 376.26 | 403.20 | 442.27 |
+| T A D | 314.85 | 341.93 | none | 376.26 | | 415.34 |
+| T B D | | 312.22 | 721.27, 742.68 | | 359.31 | 398.39 |
+| T D | | 312.22 | none | | | 371.45 |
+| A B D | 237.78 | 264.86 | 721.27, 742.68 | 282.82 | 309.76 | 348.83 |
+| A D | 237.78 | 264.86 | none | 282.82 | | 321.90 |
+| B D | | 235.14 | 721.27, 742.68 | | 280.04 | 319.12 |
+| D | | 235.14 | none | | | 280.84 |
+
+Without a date `novel` does not change at all, and neither does `book`: with an affiliation the
+line stands at 721.27 today, and without one there is none. With no authors the date stands 1cm
+under `book`'s title and not 0.7, because the title's own distance is the larger.
+
+- **Known costs.** A page that ends in *References* today is one line shorter, and the name
+  moves to the next page. A list whose first entry is itself longer than a page has no start to
+  stay with.
+
+- **Predictions**, measured on 2026-12-31 on a copy of `66e80f4` with Phase 24 and the rules
+  above.
+
+  1. **No golden and no fixture is edited**, and no `.typ` source the emitter writes changes. In
+     the whole suite one test fails beside Phase 24's:
+     `page_tests.rs:novel_and_thesis_are_drawn_to_the_values`, at the three rows `D` 742.68 of
+     `drawn_by_novel`.
+  2. Of the 173 runs of Phase 23's case (6), 161 are equal and **twelve change, each only as
+     said here**:
+
+     | Document | Look | What moves |
+     | --- | --- | --- |
+     | `samples/book/book.md`, five runs | `book`, as written and at one and two columns; `novel`, at one and two | the date alone in `novel`, 742.68 to 442.27. In `book` the date, 742.68 to 341.93, the affiliation, 721.27 to 742.68, and the thin line, 699.85 to 721.27 |
+     | `samples/showcase/showcase.md` | `article` | its four headings of level 3 to 6, 3.0pt to the left |
+     | `tests/fixtures/multi_file.md`, two runs | `article`, `press-release` | every heading, 4.2pt and 3.6pt |
+     | `tests/fixtures/numbered_headings.md`, two runs | the same | its one `###`, 3.0pt and 3.6pt |
+     | `tests/fixtures/sectioned_figures.md`, two runs | the same | every heading, 4.2pt and 3.6pt at `#`, 3.6pt at `##` |
+
+     No line breaks elsewhere, no baseline moves but those named, and no document changes its
+     page count.
+  3. No document in the repository has its *References* alone at a foot today, so the second
+     fault moves none.
+
+- **Exit gate:** five cases. (1) to (4) are in `core/src/page_tests.rs`, read from the compiled
+  page.
+
+  (1) **The title page.** The eight rows of the table with a date and the seven combinations
+  without one, in `book`, `novel` and `thesis`: each line's baseline and left edge to 0.1pt, its
+  size and slope, and each rule. `thesis` and everything without a date as at `66e80f4`. And
+  Phase 20's *long* document: `D` at 417.17 in `book`, whose thin line stands at 706.33, at
+  490.31 in `novel` and at 483.34 in `thesis`. `drawn_by_novel` gets 442.27, 490.31 and 348.83.
+
+  (2) **The reference list's name.** *N* lines of text and then a list of two, for *N* from 20
+  to 65 at one column and to 125 at two, in `article` and `press-release`, `numeric` and
+  `author-date`, `spaced` and `indented`. **Below *References* in its own column there is always
+  a line of the list.** The old build fails at one column at *N* = 52 in `article` and at 39 and
+  40 in `press-release`, and at two columns at 51, 52, 105 and 106 in the first and at 38 to 40,
+  80 to 82 and 122 to 124 in the second; at every other *N* the page is the old one, mark for
+  mark. A list longer than a page starts on the page it starts on today, with its name over it.
+  In the three chapter looks nothing moves.
+
+  (3) **The heading's edge.** Levels 1 to 6 under `headings: plain`, `1`, `2` and `3`, each with
+  `figures: flat` and `sectioned`, in all five looks: a heading without a number starts at the
+  text's edge, 70.87 in `article` and 85.04 in `press-release`, and one with a number is where
+  it is today, number and words. A heading in a list and in a quote starts at that place's edge.
+  A title of two lines has both at the edge. No baseline moves. A heading at the foot of a page
+  still goes with its text. `figures: sectioned` still restarts: *Table 1.1*, *Table 1.2*,
+  *Table 2.1*. Each heading keeps its anchor and its bookmark.
+
+  (4) **Phase 24's cases** (1) and (2) pass as they are, with `headings: 1` added: the block of
+  a heading of two lines at level 2 starts at the edge.
+
+  (5) **The rest does not move.** The build after Phase 24 against the build after this phase,
+  over Phase 23's 173 runs, in two target directories. The twelve of prediction 2 change as
+  said, and no other. `git diff` names four files under `core/assets/` and no file of `core/src`
+  but `page_tests.rs`: **the frontmatter keys and the public API are unchanged.** The author
+  looks at the title page of `samples/book/book.md` in `book` and in `novel`.
+
+  **The wrong fixes, and the case that catches each.** All were built into the prototype and
+  run.
+
+  | The wrong fix | Caught by |
+  | --- | --- |
+  | 1.1cm in `book` and 0.7cm in `novel` | (1), at every row with a date |
+  | The date before the affiliations in `novel` | (1), at `T A B D` and three more |
+  | The thin line kept for a date alone in `book` | (1), at `T A D` and three more |
+  | `book`'s affiliations moved up with the date | (1), at every row with an affiliation |
+  | `sticky` in one of the two looks | (2), in the other |
+  | A column break before the list, always | (2), at every *N* that has room for both |
+  | The name and the whole list in one block that cannot break | (2), at the long list |
+  | The gap taken back with `h(-0.3em)` | (3), at a numbered heading |
+  | The new rule only where `headings` is not `plain` | (3), at `sectioned` with `plain` |
+  | The new rule below the one that restarts the counters | (3): *Table 2.3* for *Table 2.1* |
+  | `it.body` with no block | (3): the heading loses its spacing |
+  | The block not sticky | (3), at the heading at the foot |
+
+- **Close-out.** `README.md`: nothing. Its row for `book` says *"a title page"* and names no
+  place for the date, and no line of it speaks of the other two. No golden and no sample is
+  edited.
+
+  `rules/pipeline.md` is at its cap, so **`max_lines` moves to the measured count**. These
+  sentences stop being true:
+  - *"the affiliations and the date at the foot"*, of `book`, and *"the date at the foot"*, of
+    `novel`;
+  - *"`figures` is answered by three rules per look"* stays, and gains the new one beside it:
+    *"`show heading: it => it.body` reaches the same page and is refused"* is the same body
+    without its block;
+  - *"Under `plain` the rule is exactly the line `figures` wrote"* stays true of the numbering,
+    and the place of the heading is now the new rule's;
+  - *"All seven `show` rules"* and *"An eighth rule, `show bibliography:`"*: one more in two
+    looks, and that eighth rule is now sticky there.
+
+  The comments: over `front-page` in `book.typ`, *"the rest at the foot"*, and in `novel.typ`,
+  *"the date at the foot"*; at the rules for headings and for the reference list in
+  `template.typ` and `press-release.typ`; and *"Phases 19 to 23"* in `page_tests.rs`, if Phase
+  24 has not moved it already.
+
+  **Letur:** nothing to change. It takes the looks with the release. **Commit plan: two commits,
+  one push**: `fix(mpdf-001)`, then `spec(mpdf-001)`. **The release follows as its own step**,
+  for both phases.
+
+- **Not in this phase**: the two lost notes of Phase 24's last paragraph.
 
 
 <!--
