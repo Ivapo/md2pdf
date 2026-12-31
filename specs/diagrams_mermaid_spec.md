@@ -451,9 +451,10 @@ rule is:
    2026-09-20, over refusing below a floor: a small diagram the author can see and fix
    is kinder than a document that will not convert. The README tells them how to fix it.
 
-> **CORRECTED 2026-12-31, by `mpdf-001` Phase 26.** Rule 3 is kept as it was written, and holds
-> for a caption without a footnote. A diagram whose caption holds one stands at the foot of the
-> page, with the note's text under it, or in its column where the two are taller than a page.
+> **CORRECTED 2026-12-31, by `mpdf-001` Phase 26.** Rule 3 is kept as it was written, and its
+> `auto` becomes `top`: every wide captioned diagram stands at the head of a page, and none at the
+> foot, under the notes. A note in its caption stands in the ordinary list at the foot of a column
+> of that page. One that leaves no room for its note beside it stays in its column, shrunk.
 
 **"Labels" means the renderer's 16 px text**, which is every node label in the five
 listed types, and what `label-px` below carries. Some secondary text is drawn smaller:
