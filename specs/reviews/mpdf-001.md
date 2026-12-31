@@ -2,6 +2,18 @@
 
 Append-only. One heading per round, newest first.
 
+### Measurement note — Phases 24 and 25 — 2026-12-31 — after both rounds, what they had left open
+
+Not a review round. Nothing either phase would build has changed.
+
+**The test suite** on a copy of `66e80f4` with Phase 24's rule as its review left it, in the dev profile: 390 passed, one failed,
+one ignored. The one that fails is `a_heading_inside_a_footnote_definition_withdraws_the_anchors`, as Phase 24's prediction 1 says.
+
+**The time**, in the same profile, which is the one `cargo test` uses, on eight cores that also had other work: the library's 100
+tests take 54 seconds. Case (2) of Phase 25 with every *N*, 1,216 documents, takes 84 seconds on one thread, and the 64 that stay
+in the suite 5.5. The prototype's documents for both phases, 756 of them, run in six parts beside the 100 tests, take the whole
+from 54 seconds to 63. In a release build the 100 tests took about 5 seconds, which is not what `cargo test` shows.
+
 ### Round 2 — Phase 25 only — 2026-12-31 — the same generalist, resumed with the author's changelog — **READY (converged)**
 
 Verdict: `READY`, zero blocking and nothing new. Phase 25's `reviewed` is set to 2026-12-31. The reviewer wrote the 64 documents

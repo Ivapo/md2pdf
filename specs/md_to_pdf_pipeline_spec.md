@@ -4990,6 +4990,13 @@ under `book`'s title and not 0.7, because the title's own distance is the larger
   **Where a case says *as today*, the values are literals in the test**, taken from the build after
   Phase 24. A comparison of two builds is a script's, and stands in case (5).
 
+  **What it costs.** `cargo test` compiles Typst without optimising it, and there a document of these
+  cases takes 0.04 to 0.11 seconds. The library's own tests take 54 seconds there today, and 63 with
+  about 750 documents of this phase and Phase 24 beside them, on eight cores. That holds only while
+  the documents are spread over several `#[test]` functions, one for each case at least: in a single
+  one they run one after another, for about 55 seconds. Every *N* of case (5) would add 84 seconds
+  of work on every run, which is why a script has it.
+
   (1) **The title page.** The eight rows of the table with a date and the seven combinations
   without one, in `book`, `novel` and `thesis`: each line's baseline and left edge to 0.1pt, its
   size and slope, and each rule. `thesis` and everything without a date as at `66e80f4`. And
