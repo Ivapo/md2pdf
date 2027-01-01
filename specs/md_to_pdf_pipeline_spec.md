@@ -5211,9 +5211,10 @@ note.
 - **Predictions**, measured on 2026-12-31 on a copy of `66e80f4` with Phases 24 and 25 and the rule
   above.
 
-  1. **No golden and no fixture is edited**, no source the emitter writes changes, and no test but the two that Phases
-     24 and 25 turn round should fail. **The suite has not been run on the prototype yet**; what was
-     run is the 173 runs of prediction 2, where the source is compared too.
+  1. **No golden and no fixture is edited**, and no source the emitter writes changes. The whole
+     suite, run on the prototype of Phases 24 to 27, fails in two tests and no other:
+     `a_heading_inside_a_footnote_definition_withdraws_the_anchors`, which Phase 24 turns round, and
+     `novel_and_thesis_are_drawn_to_the_values`, whose rows Phase 25 moves.
   2. **Of the 173 runs of Phase 23's case (6) none changes**, byte for byte. All their diagrams
      stand in documents of one column. So the rule on the head of the page is held by the
      repository's six documents with diagrams **at two columns in each look**, 30 runs. Twelve
@@ -5303,9 +5304,9 @@ note.
   no `pub` line of `lib.rs` changes: **the frontmatter keys and the public API are unchanged.** In
   `emit.rs` one comment changes and no code.
 
-  **What it costs in `cargo test`.** The cases are about 550 documents. **Not timed yet**: at the 0.04 to
-  0.11 seconds that a document of Phases 24 and 25 takes, 22 to 60 seconds of one core, spread over
-  several `#[test]` functions, one for each case at least.
+  **What it costs in `cargo test`.** 478 documents made for these cases took 39 seconds there, one after
+  another, about 0.08 each. So they are spread over several `#[test]` functions, one for each case at
+  least; in a single one they would double the time of the library's own tests.
 
   **The wrong fixes, and the case that catches each.** All were built into the prototype and run.
 
@@ -5375,7 +5376,8 @@ takes three lines. There is no error. It is in bold, slanted and struck text tha
 digits, a full stop and a space or a line break, in every look, and in every place that holds such
 text: a paragraph, a heading, a list, a task, a cell, a caption, a quote, a note, an abstract. In a
 chapter's title the contents page and the line at the top are wrong with it. **A keyword is one
-more place**: `alpha; 1. One; 2026. Two` prints its numbers on lines of their own.
+more place**, after the first: `alpha; 1. One; 2026. Two` prints its numbers on lines of their
+own.
 
 **The cause.** The source is `#strong[1. One] two`. To Typst a `[` begins a line, and a number and a
 full stop there begin a numbered list. `core/src/emit.rs:line_is_all_digits` looks back to the last
@@ -5405,8 +5407,8 @@ are never confused, and nothing new is kept on the walk.
      every PDF is equal, byte for byte.
   2. 1,353 documents with the fault, in five looks and fourteen places, all have their words in one
      line after it. 1,134 with a form that is right today have the same PDF, byte for byte.
-  3. **The keywords have not been run yet.** The fault was seen on the page, and the prototype holds
-     the change for it, not yet built.
+  3. `alpha; 1. One; 2026. Two` is one line in every look, where it was four. The source is
+     `#keywords(([alpha], [1\. One], [2026\. Two]))`.
 
 - **Exit gate:** four cases, (1) and (2) read from the compiled page in all five looks.
 
@@ -5419,8 +5421,9 @@ are never confused, and nothing new is kept on the walk.
   `**1&#46; One** two` in **every place** the fault names, and in a heading with a note. In a
   chapter's title, on the contents page and in the line at the top too, and the note once.
 
-  (2) **Keywords**: `1. One; b` and `alpha; 1. One; 2026. Two`, in one line, with the look's own
-  mark between them.
+  (2) **Keywords**: `alpha; 1. One; 2026. Two`, in one line, with the look's own mark between them.
+  `1\. One; b` is right today and keeps its source, with one `\` and not two. Without the author's
+  `\` it is a list to markdown, and stays the error it is.
 
   (3) **What is right today stays**, by the source, as literals in `emit.rs`. *Unchanged to the
   byte:* bold that begins with `1)`, `-`, `+`, `=`, `/`, a letter, code or a formula; a number later
@@ -5434,8 +5437,8 @@ are never confused, and nothing new is kept on the walk.
   `page_tests.rs` and documentation, and no `pub` line changes: **the frontmatter keys and the
   public API are unchanged.**
 
-  **What it costs in `cargo test`.** About 480 documents of one page or two. **Not timed yet**; at the
-  same 0.04 to 0.11 seconds, 19 to 53 seconds of one core, spread as Phase 26's.
+  **What it costs in `cargo test`.** 476 documents made for these cases took 12 seconds there, one after
+  another, and are spread over several `#[test]` functions as Phase 26's are.
 
   | The wrong fix | Caught by |
   | --- | --- |
