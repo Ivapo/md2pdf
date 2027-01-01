@@ -134,7 +134,7 @@ phases:
     cut: null
     by: null
   - name: "Phase 26 — the text of every note prints"
-    reviewed: null
+    reviewed: 2027-01-01
     shipped: null
     cut: null
     by: null
@@ -5152,20 +5152,25 @@ forgets the column's notes.
 The notes themselves stand straight after it, in a float of no size in the column, and Typst sets
 them as it sets any other note.
 
-**Where the two would part.** Room made for a diagram moves what follows it down, and that can take
-its notes over the page's end. So the look reads where the last layout pass set the two. If the
-notes were a page later, **the diagram waits for the next page and its notes wait behind it**. The
+**Where the two would part.** What is set at the head of a page takes room from the notes at its
+foot. So the look reads where the last layout pass set each wide diagram, and on what page **the
+text** of each note beside a float began. The place of the note in the column does not tell that:
+Typst can leave it there and take its text to the next page. **A wide diagram waits for the next
+page if a note of its own, or a note of any float before it, began on a later page than the
+diagram stands on**, and its notes wait behind it. The second half holds for a diagram without a
+note too: it must not push out the note of the diagram, or of the chapter's title, above it. The
 text does not wait: it fills the page the diagram left, and no column ends early.
 
 **Why that settles (decision, recorded).** A diagram begins to wait only on what a pass saw, and
 never stops. So the diagrams that wait only grow in number. One that waits is set at the head of an
-empty page with its notes straight after it, so those two cannot part again. The numbers move
-nothing but by the width of a digit. **Where it might not:** Typst makes five passes. A chain of
-four or more diagrams, each of which begins to wait only because the one before it did, can need a
-sixth, and then a note's text is one page late. It is not lost. None was met: 72 documents of 24
-diagrams and 16 of 70, each with its note, all settled. 53 notes part there without the waiting. 210
-more, of 16 to 24 diagrams with notes of the text between them, settled too: in 169 of them numbers
-changed, and each was right.
+empty page with its notes straight after it, and no other that waits fits beside it. One that does
+not wait can still land there, and if it takes the room of a note, it begins to wait in its turn.
+The numbers move nothing but by the width of a digit. **Where it might not:** Typst makes five
+passes, and a chain of four or more diagrams, each of which begins to wait only because the one
+before it did, can need a sixth. Then a note's text is one page late. It is not lost. None was met:
+522 documents of 24 diagrams, as high as sixteen more rows, and 20 of 60, all settled, and no note
+of a diagram was parted from it. So did 2,000 of two diagrams, of which 47 part in the first
+prototype, where a diagram looked at its own first note alone.
 
 **The numbers.** Typst counts notes in the order of the source. A wide diagram that goes to a later
 page, because it waits **or because it does not fit**, takes its note past others, and page 1 would
@@ -5186,27 +5191,43 @@ figure. The height was measured outside the note's place, where a `#` in the not
 chapter looks. And it parts the two under a diagram higher than half a page. Waiting measures no
 note.
 
-- **Scope: a new file, `core/assets/notes.typ`**, about 70 lines, that `template.typ`,
+- **Scope: a new file, `core/assets/notes.typ`**, about 90 lines, that `template.typ`,
   `press-release.typ` and `chapters.typ` import. It is no look, and `core/src/lib.rs` binds it
-  beside `chapters.typ`. It holds five functions:
+  beside `chapters.typ`. It holds six functions:
   - `notes-in(it)`: the notes whose text is in some content;
   - `referring(it)`: the same content with a reference in the place of each;
-  - `beside(notes)`: `place(top, float: true, clearance: 0pt, …)`, the notes under
-    `show footnote: none`;
+  - `beside(notes)`: `place(top, float: true, clearance: 0pt, …)`, each note under `show footnote:
+    none` **in a place of its own**, since in one a short note can pass a longer one before it that
+    waits for room. Each is written again with its label and with a `metadata` as the **first thing
+    in its text**, which says on what page the text began;
   - `over-both(held, notes, page-room)`: the diagram, `place(top, scope: "parent", float: true)`,
     then `beside`. A `metadata` in the diagram says where it stood and whether it waited, and one
-    stands before each of its notes;
+    stands before each of its notes, for the numbers. What tells one diagram from another is
+    `here()`: the number of a figure starts again in each chapter under `figures: sectioned`, and a
+    counter of its own would cost one of the five passes;
+  - `follows-note()`: whether a note beside a float stands before this place. Only there does a
+    diagram without a note go through `over-both`;
   - `by-page(n)`: the number of a note, from its number in the source.
 
   **To wait is to fit nowhere but at the head of an empty page**, and it takes three things. `v(2 *
   page-room)` before the diagram and `v(-2 * page-room)` after it, so that it does not fit here. A
-  height of a little over half a page, the rest taken off its clearance, so that it does not fit
-  the next column. And, before every such diagram, a float over both columns with a clearance of
-  0.001pt: Typst sets a float that does not fit when its column is exactly as high as a page.
+  height of a page less 1pt, the rest taken off its clearance, so that it fits neither the next
+  column nor a page where another stands. And, before every such diagram, a float over both columns
+  with a clearance of 0.001pt: Typst sets a float that does not fit when its column is exactly as
+  high as a page. **All three rest on how Typst 0.15.1 places a float**, since it has no way to say
+  *not before the next page*. Case (3) fails when any one of them stops working, and the page then
+  has the note a page late, as without the waiting, and loses nothing.
 - **Scope: `set footnote(numbering: by-page)`** in the three files, beside the page's own rules.
 - **Scope: `diagram` in the three files.** A wide one has `placement: top`. One with a note in its
-  caption goes through `over-both`. If what is left of the page beside it is under 8em, it stays in
-  its column, shrunk, and its note is an ordinary one.
+  caption goes through `over-both`, and so does one without a note where `follows-note()`. **If what
+  is left of the page beside one with a note is under 8em, it stays in its column**, shrunk, and its
+  note is an ordinary one. The height of the page's text comes from the same margin as `text-w`,
+  written once. Under 2em, one without a note keeps the plain float: it has the page to itself, and
+  the height it would wait with does not fit one. *Why 8em:* the diagram's own distance, the line
+  over the notes with its space, and a note of three lines need more than 5em and no more than 6. At
+  5em a note of two or three lines begins a page late in the chapter looks, at 3em one of one line
+  in `article`; at 6em none does. The 2em more are room to spare. A note higher than that begins
+  beside its diagram and runs on to the next column and page, as any long note does.
 - **Scope: `core/assets/chapters.typ:begin`.** At two columns, the title in the float through
   `referring`, and `beside` after it.
 - **Scope: `core/assets/template.typ`.** `abstract` with a note answers one `metadata` that holds
@@ -5217,13 +5238,17 @@ note.
   stops with an `assert` at anything else. Nothing reaches it: a caption and a title are one
   paragraph or one line, an abstract holds paragraphs alone and refuses the rest with the line, and
   markdown makes no link of text that holds a note.
-- **Unchanged:** `core/src/emit.rs`, `book.typ`, `novel.typ`, `thesis.typ`, every other rule on notes,
-  and every float without a note but for `top`. A diagram whose note is first cited in the text
-  has none of its own, and is one of those.
+- **Unchanged:** `core/src/emit.rs`, `book.typ`, `novel.typ`, `thesis.typ`, every other rule on
+  notes, and every float without a note but for `top` and, for a wide diagram, the waiting. A
+  diagram whose note is first cited in the text has none of its own, and is one of those.
 
 - **Known costs.**
   - A diagram that waits is on the page after its place in the text, as any float may be. Where its
-    note is cited again on the page it left, the number there is the later one.
+    note is cited again on the page it left, the number there is the later one. Two that wait stand
+    at the head of two pages, where now and then one page had held both: 1 of 156 documents made to
+    find it.
+  - A note longer than the room beside its diagram runs on, and the next note of the same diagram
+    begins after its end. Where the first alone fills the page, that is a page later.
   - An abstract that leaves no room for a note: 52 to 54 lines under a title and an author, and one
     that is itself longer than a page. Its note keeps the number 1, which is that of its mark, and
     stands on the next page, after a 2.
@@ -5231,7 +5256,7 @@ note.
     it takes a number and a line on the contents page, as Phase 24 says of every other.
 
 - **Predictions**, measured on 2026-12-31 on a copy of `66e80f4` with Phases 24 and 25 and the rule
-  above.
+  as first drafted. With the rule as its review left it, 2 was run again on 2027-01-01 and holds.
 
   1. **No golden and no fixture is edited**, and no source the emitter writes changes. The whole
      suite, run on the prototype of Phases 24 to 27, fails in two tests and no other:
@@ -5268,12 +5293,12 @@ note.
      | a wide diagram, `article` | 749.84 | 760.43 | 771.02 |
      | a wide diagram, `press-release` | 733.55 | 745.20 | 756.85 |
      | a wide diagram, the chapter looks | 719.37 | 731.02 | 742.68 |
-  4. **The numbers.** `D(a, 0)` with a paragraph `First[^n8].` before the *a* lines has 1 and 2 at the
-     foot of page 1 and 3 at the foot of page 2, all three in the last line of their list: 771.02 in
-     `article`, 756.85 in `press-release`, 742.68 in the chapter looks. That is so where the diagram
-     waits, *a* = 94, 74, 68, 59 and 60 in `article`, `press-release`, `book`, `novel` and `thesis`, and
-     where it does not fit, *a* = 98, 76, 70, 61 and 63. The bookmarks, the anchors and the contents
-     page do not change, since none of them has a note's number.
+  4. **The numbers.** `D(a, 0)` with a paragraph `First[^n8].` before the *a* lines has 1 and 2 at
+     the foot of page 1 and 3 at the foot of page 2, all three in the last line of their list:
+     771.02 in `article`, 756.85 in `press-release`, 742.68 in the chapter looks. That is so where
+     the diagram waits, *a* = 94, 74, 68, 59 and 60 in `article`, `press-release`, `book`, `novel`
+     and `thesis`, and where it does not fit, *a* = 98, 76, 70, 61 and 63. The bookmarks, the
+     anchors and the contents page do not change, since none of them has a note's number.
   5. **Time**, a release build, the best of five: 31 pages with 300 notes 0.375s before and 0.372s
      after, with a note in the abstract too 0.388s and 0.400s; nine pages with ten wide diagrams
      0.197s and 0.196s, each with a note 0.209s and 0.223s. The numbers alone, without them and
@@ -5289,8 +5314,9 @@ note.
   long input*, *Walk over the events*, *Emit the source text*, *Compile the document*, *Write the
   file out*; *higher by r* adds r lines `A --> X0[Step number 0] --> F` and so on. **The document
   D(a, r)** has two columns, no title, `# One`, a paragraph of *a* lines *Body words.* with a hard
-  break after each, the diagram with the caption `Cap[^n1] {#fig:d}`, `After[^n9].` and 30 more
-  such lines.
+  break after each but the last, the diagram with the caption `: Cap[^n1] {#fig:d}`, a paragraph
+  `After[^n9].` and one of 30 more such lines. The text of `[^nk]` is *Note k.*, and with *n* words
+  *w1*, *w2* to *wn* come after it.
 
   (1) **Every place**, one and two columns: the first table, and the whole list of what is right
   today, held mark for mark: the text, `##` and deeper, bold, lists, tasks, quotes, a table's head
@@ -5301,28 +5327,60 @@ note.
   float, with and without a word between; inside bold, slanted and struck text; 300 words; two
   paragraphs, `spaced` and `indented`; code, a formula, an image and a citation; a named equation
   and a named table that the text points at; `# Inside`; cited again in the text; **first cited in
-  the text and then in the float**. Keywords over and under the abstract, with a note of 1,500 words
+  the text and then in the float**, which an abstract cannot have and a title has from the second
+  chapter on. Keywords over and under the abstract, with a note of 1,500 words
   too.
 
-  (3) **The two never part.** `D(a, 0)`, with a note of one line and one of 60 words: *a* = 97 and
-  98 in `article`, 76 and 77 in `press-release`, 70 and 71 in `book`, 61 and 62 in `novel`, 63 and
-  64 in `thesis`. `D(a, 16)` in `article`, *a* = 30, 41 and 52: a diagram of more than half a page.
-  In `article` again, with an image of 200 by 220 with a caption after the *a* lines and *b* lines
-  after it: *a* = 36, *b* = 35, 40 and 45, *r* = 0; and *a* = 18, *b* = 16 to 19, *r* = 9.
-  `D(5, 24)` in `article`, which stays in its column. **Two and three diagrams** one after another,
-  with nine lines between them and with seventy, each with a note, and one with and one without.
-  Twenty-four in one document, with 2 to 14 lines between. **No warning from Typst in any.**
+  (3) **The two never part.** Every note's text begins on the page of its mark, and a diagram's is
+  that of the diagram. **No warning from Typst in any, and every diagram is on the page named
+  here**, so that none waits without need. In all five looks where none is named:
+  - `D(a, 0)`, with a note of one line and one of 60 words: *a* = 97 and 98 in `article`, 76 and 77
+    in `press-release`, 70 and 71 in `book`, 61 and 62 in `novel`, 63 and 64 in `thesis`. The
+    diagram is on page 2, and on page 1 only at the first of the pair in `press-release`, `book` and
+    `novel` with the note of one line. **At the second of each pair, with the note of one line, page
+    1 is, to 0.1pt, page 1 of the same document without the diagram and its note**: the text fills
+    the page.
+  - The same at the second of each pair, **with nothing after the diagram, and with `# Two` and
+    `After[^n9].`** in place of what follows it: the last thing in the document and in a chapter.
+    Page 2.
+  - `D(a, 16)` in `article`, *a* = 30, 41 and 52: a diagram of more than half a page. Page 2.
+  - In `article`, with an **SVG** of 200 by 220 user units, 150pt by 165pt on the page, with the
+    caption `: Image words.` after the *a* lines and *b* lines after it: *a* = 36, *b* = 35, 40 and
+    45, *r* = 0; and *a* = 18, *b* = 16 to 19, *r* = 9. Page 2.
+  - **At the limit**: `D(5, 24)` in `article` and, with a note of 20 words, `D(5, 23)` in `article`
+    and the three chapter looks. Each stays in its column.
+  - **A note that runs on**: `D(a, 0)` with one of 60 words, *a* = 95, 74, 68, 59 and 61 in the
+    order of the looks above. The diagram stays on page 1.
+  - **Two notes in one diagram**, the same with `: Cap[^n1] and[^n2] {#fig:d}`, the first of 60
+    words: all three on page 2.
+  - **The list in order**: `D(a, 0)` with that caption, and straight under it a second diagram, *r*
+    = 0, without a note. *a* = 45 in `article` with 40 words in the first note, and with 30 words
+    *a* = 33 in `book`, 28 in `novel` and 29 in `thesis`. All on page 1, 1 over 2 over 3.
+  - **Two diagrams**: `D(40, 14)`, then nine lines and a diagram higher by 8, before `After`. The
+    second once with a note and once without. Pages 2 and 3.
+  - **A chapter's title with a note**, `# One[^n1]`, and straight under it a diagram without one,
+    higher by 21 and 22 in `book` and by 19 in `novel` and `thesis`. Page 2.
+  - **Chapters that count their figures**: `book`, `figures: sectioned`, the two diagrams of `D(40,
+    14)` and nine lines as above, the second without a note, then `# Two`, a diagram, nine lines, a
+    diagram, both *r* = 0 and without a note, and `After`. Pages 2, 3, 4 and 4.
+  - **Three diagrams**, *r* = 0, each with a note, after *a* lines, the first of each pair, and nine
+    lines after each. All on page 2 in `article` and `thesis`, on 1, 2 and 2 in the others. Nothing
+    follows the last nine lines.
+  - **Twenty-four**, each with a note: for *k* from 0 to 23, `2 + (5k mod 13)` lines and a diagram
+    higher by `4 · (4k mod 5)`. The first and the last stand on pages 1 and 14 in `article` and
+    `press-release`, 1 and 18 in `book`, 1 and 17 in `novel` and `thesis`, and the twelfth on 7, 7,
+    8, 9 and 9. Nothing follows the last.
 
-  **And the numbers follow the pages**: prediction 4, **once for a diagram that waits and once for one
-  that does not fit**, in each look. At *a* = 45 in `article` the diagram stands above *First* on the
-  same page, and its note is 2. In `article` and in `novel`, a document with a note in the abstract or
-  in the chapter's title, two in one diagram, one in a second that goes to a later page, and notes of
-  the text between them, two of them cited again after it. Sixteen diagrams in one document with notes
-  of the text between them, so that numbers pass from 9 to 10 where they change.
+  **And the numbers follow the pages**: prediction 4, **once for a diagram that waits and once for
+  one that does not fit**, in each look. At *a* = 45 in `article` the diagram stands above *First*
+  on the same page, and its note is 2. In `article` and in `novel`, a document with a note in the
+  abstract or in the chapter's title, two in one diagram, one in a second that goes to a later page,
+  and notes of the text between them, two of them cited again after it. Sixteen diagrams in one
+  document with notes of the text between them, so that numbers pass from 9 to 10 where they change.
 
   (4) **The head of the page.** `D(a, 0)` without the note in the caption, *a* = 20, 45, 60, 75 and
-  90, and the same with that note first cited in the text: no text stands above the diagram, and no
-  mark of the page under a note. The build before has the
+  90, and the same with that note first cited in the text: nothing stands above the diagram but a
+  title or a chapter's opening, and no mark of the page under a note. The build before has the
   diagram at the foot in `article` at 60, 75 and 90.
 
   (5) **What is not the note does not move.** The documents of (1) with and without the note: every
@@ -5335,17 +5393,23 @@ note.
 
   (6) **The rest does not move.** The build after Phase 25 against the build after this phase, in
   two target directories, by a script that is run once and does not stay: the 173 runs, all equal,
-  and the 30 of prediction 2. By the same script, `D(a, 0)` with every *a* over a page in all five
-  looks, with nothing, a heading and a table before the diagram and a note of one line and of 60
-  words: 1,356 documents, no note parted. `git diff` names no `frontmatter.rs`, and
-  no `pub` line of `lib.rs` changes: **the frontmatter keys and the public API are unchanged.** In
-  `emit.rs` one comment changes and no code.
+  and the 30 of prediction 2. By a script too, 2,000 documents of two diagrams: 10 and 40 lines, a
+  diagram higher by 0 to 18 with a note, nine lines, and one higher by 0 to 18 with a note and
+  without, both in steps of 2, in all five looks. No note parted, no warning. By the same script,
+  `D(a, 0)` with every *a* over a page in all five looks, with nothing, a heading and a table before
+  the diagram and a note of one line and of 60 words: 1,356 documents, no note parted. `git diff`
+  names no `frontmatter.rs`, and no `pub` line of `lib.rs` changes: **the frontmatter keys and the
+  public API are unchanged.** In `emit.rs` one comment changes and no code.
 
-  **What it costs in `cargo test`.** 478 documents made for these cases took 39 seconds there, one after
-  another, about 0.08 each. So they are spread over several `#[test]` functions, one for each case at
-  least; in a single one they would double the time of the library's own tests.
+  **What it costs in `cargo test`.** The library's own tests take 31 seconds there on eight cores.
+  With the documents of Phases 24 to 27 beside them, 1,827 made for the gates, spread over 16
+  `#[test]` functions, they take 63. In a single function the same work is 240 seconds, one after
+  another. So this phase's are spread too, one function for each case at least, and **whatever
+  sweeps every *a*, every height or the 173 runs is the script's of case (6)** and never the
+  suite's.
 
-  **The wrong fixes, and the case that catches each.** All were built into the prototype and run.
+  **The wrong fixes, and the case that catches each.** All were built into the prototype and
+  run.
 
   | The wrong fix | Caught by |
   | --- | --- |
@@ -5355,9 +5419,19 @@ note.
   | No waiting | (3), a page late |
   | Waiting only while the last pass saw them part | (3), Typst's warning |
   | Waiting without the space taken and given back | (3), at every *a* |
-  | Waiting without the height | (3), at *a* = 18 |
-  | No float of 0.001pt | (3), at `D(a, 16)` |
+  | The space taken and not given back | (3), at page 1 without the diagram |
+  | Waiting without the height | (3), at *a* = 18 and at two diagrams |
+  | A height of a little over half a page | (3), at the twenty-four, in the chapter looks |
+  | No float of 0.001pt | (3), at `D(a, 16)`, *a* = 18 and two diagrams |
   | No limit on the diagram's height | (3), at `D(5, 24)` |
+  | A limit of 2em to 5em | (3), at `D(5, 23)` |
+  | The place of the note read, and not of its text | (3), at two notes, two diagrams and the twenty-four |
+  | The first note of a diagram alone | (3), at two notes |
+  | All notes of a diagram in one place | (3), at the list in order |
+  | The notes of every float read, those after the diagram too | (3), at three diagrams and the twenty-four |
+  | The mark at the end of the note's text | (3), at the note that runs on |
+  | Diagrams told apart by the number of their figure | (3), at the chapters that count, three diagrams and the twenty-four |
+  | Only a diagram with a note waits | (3), at two diagrams and at the chapter's title |
   | The number of a note not hidden beside the float | (5), the text under it moves |
   | The notes in the flow and not in a float of no size | (3), a page early |
   | `top` only for a diagram with a note | (4) |
@@ -5393,14 +5467,19 @@ note.
   **Letur:** nothing to change. It takes the looks with the release. **Commit plan: two commits,
   one push**: `fix(mpdf-001)` with the README, then `spec(mpdf-001)`.
 
-- **Not in this phase.** A note that breaks over a column's end, with a wide diagram after it in
-  the same column, prints a part of its text twice. It is the same loop in Typst, it loses nothing
-  and it is older than this phase. A note of three lines is enough: 31 of 204 documents made to find
-  it, before this phase and after. A wide diagram's own note does it where a second wide diagram
-  follows, three of 1,176. And a note of 1,500 words in a heading that does not float can begin on
-  the page before its number, today and after. So can a short note of the text, where the next page
-  begins with a wide diagram: three of 240 documents, and the build before shows it under a diagram
-  without a note. Its number is that of its mark.
+- **Not in this phase.** A note that breaks over a column's end, with a wide diagram after it in the
+  same column, prints a part of its text twice. It is the same loop in Typst, it loses nothing and
+  it is older than this phase. A note of three lines is enough: 31 of 204 documents made to find it,
+  before this phase and after. A wide diagram's own note does it where a second wide diagram
+  follows, three of 1,176. And a note in a heading that does not float can begin on a page before
+  its number, or stand over the note of a diagram in the list, today and after. So can a short note
+  of the text, where the next page begins with a wide diagram: three of 240 documents, and the build
+  before shows it under a diagram without a note. A short note of the text can also begin on the
+  page after its number, where a long note of a diagram fills the foot. Its number is that of its
+  mark. Where a note prints a part twice, and now and then where pages are packed with diagrams, a
+  note can stand over the longer one before it in the list, because Typst sets what fits while the
+  other waits: 6 of 20 documents of sixty diagrams, none of 3,000 of two. Nothing is lost in any of
+  these, and every number is right.
 
 ### Phase 27 — a number that begins bold text
 

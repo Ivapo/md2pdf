@@ -2,6 +2,72 @@
 
 Append-only. One heading per round, newest first.
 
+### Round 3 — Phase 26 only — 2027-01-01 — the same generalist, resumed with the author's changelog — **READY (converged)**
+
+Verdict: `READY`, zero blocking and nothing new. Phase 26's `reviewed` is set to 2027-01-01. The round was asked for because a
+non-blocking finding of round 2 changed how the notes are set: each has a place of its own now. The reviewer wrote case (3) again
+from the spec's words alone: 89 documents, none fails, and every page the phase names is right. With all notes of a diagram in one
+place exactly the four of *the list in order* fail. Thirteen more wrong fixes fail where the table says. Over some 6,300 documents
+there was no warning from Typst, and no diagram's note was parted from it. One non-blocking remark, taken in: the note of a heading
+that does not float can also stand over a diagram's in the list, before this phase and after.
+
+**The whole suite** on the prototype of Phases 24 to 27, in the build `cargo test` uses, with the rule as round 2 read it: two tests
+fail and no other, the two of prediction 1. **Not run at this point:** the same with a place for each note.
+
+### Round 2 — Phase 26 only — 2027-01-01 — the same generalist, resumed with the author's changelog — **READY**
+
+Verdict: `READY`, zero blocking, four non-blocking, all accepted:
+- **Two notes of one diagram could stand as 2, 1, 3**, in a document of two small diagrams, where the first note is the longer. All
+  notes of a diagram stood in one place, and a short one passed the one that waited for room. Each has its own now. What is left
+  goes with the part that prints twice, or with pages packed with diagrams, and is named under *Not in this phase*.
+- **No case failed when a diagram waits without need.** Three more wrong fixes passed: diagrams told apart by the number of their
+  figure, the notes after the diagram read too, and the mark at the end of a note's text. Case (3) names the page of every diagram
+  now, and has two documents more.
+- A heading's note can be several pages before its number, not one. And the 2em had no reason in the text.
+
+Found by the author between the rounds: the words of the notes were not given, and some lengths turn on them. Every document of
+case (3) was set again in exactly the words the phase has now.
+
+### Round 1 — Phase 26 only — 2027-01-01 — one fresh generalist with repo access — **NOT READY**
+
+Round 0: the phase produces the observable, text the author wrote and that is on no page today. It is the right thing to build: a
+note that loses its text gives no error, so the author of a document cannot know it.
+
+Three blocking findings, six non-blocking. All accepted.
+
+1. **Another diagram could push a note off its page.** The phase said that a diagram which waits and its note *cannot part again*.
+   They could: the next wide diagram, with or without a note, landed beside it and took the note's room. `article`, 40 lines, a
+   diagram higher by 14 with a note, nine lines, one higher by 8 without: the note stood alone on a third page. 47 of 2,000 pairs,
+   58 of 450 documents of 24 diagrams, and the same under a chapter's title. Resolved: a wide diagram waits for the note of any
+   float before it too, and one that waits is as high as a page, so that two cannot share one.
+2. **The second note of a diagram could begin a page later.** The phase did not say what is read, and the prototype read the place
+   of the first note in the column. Typst can leave that and take the text to the next page. Resolved: each note has a mark in its
+   text, and every note counts.
+3. **Case (3) passed on both wrong pages**, because its documents of several diagrams gave no heights. Resolved: each is literal.
+
+Found by the author beside them:
+- *An image of 200 by 220* has to be an SVG, 150pt by 165pt on the page. With a PNG of that size the waiting without the height
+  passed.
+- A diagram as the last thing in a chapter or in the document was in no case, and nothing held that the text fills the page a
+  diagram left: the space taken and never given back passed every document. Both are in case (3).
+- Telling the diagrams apart with a counter costs one of Typst's five passes: one of 450 documents did not settle. `here()` costs
+  none, and 450 do.
+
+Taken in as well: the reason for 8em, and a document one row under it; what becomes of a note higher than the room; what rests on
+how Typst 0.15.1 works inside, and that case (3) fails when it changes; the head of the page under a chapter's opening; the last of
+the *a* lines without a break; and the margin written once.
+
+**Measured after the changes**, against the prototype of the draft: of the 2,000 pairs, the 450 and 576 with a note in a title or an
+abstract none parts, where 47, 58 and 4 did. 1,356 documents of one diagram and 1,176 of several that were right, with one
+note each, are the same page for page. The 30 runs of prediction 2, and the 142 PDFs of the 173 runs, are equal byte for byte.
+
+**The time in `cargo test`:** the library's 100 tests take 31 seconds on eight cores, and 63 with 1,827 documents of Phases 24 to 27
+beside them, spread over 16 tests; those alone are 240 seconds of work. The machine was calmer than for the numbers of Phase 25.
+
+**Size:** one plan-mode pass, just. If it has to be cut: first the new file with `notes-in`, `referring` and `beside`, the abstract,
+the chapter's title and the head of the page; then a wide diagram's note, the waiting and the numbers. Between the two a wide
+diagram's note is still lost, as today.
+
 ### Measurement note — Phases 24 and 25 — 2026-12-31 — after both rounds, what they had left open
 
 Not a review round. Nothing either phase would build has changed.
