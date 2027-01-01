@@ -2,6 +2,46 @@
 
 Append-only. One heading per round, newest first.
 
+### Round 2 — Phase 27 only — 2027-01-01 — the same generalist, resumed with the author's changelog — **READY (converged)**
+
+Verdict: `READY`, zero blocking, one non-blocking, taken in: OQ-18's `RESOLVED` line names the spaces now. Phase 27's `reviewed` is
+set to 2027-01-01. The reviewer wrote the documents of cases (1) and (2) from the spec's words alone, 66 of them with their `1)`
+twins in all five looks: every one fails on the build before the phase and passes with the rule. They looked for a full stop that
+gets a `\` it should not have, and for a page that is right today and changes, and found neither. In `## &#32;1. One two[^n]` the
+bookmark gets back the *1.* it had lost.
+
+**The whole suite** on the prototype of Phases 24 to 27, both phases as their reviews left them, in the build `cargo test` uses:
+two tests fail and no other, the two of Phase 26's prediction 1. With that, a place for each note has had the suite too.
+
+### Round 1 — Phase 27 only — 2027-01-01 — one fresh generalist with repo access — **NOT READY**
+
+Round 0: the phase produces the observable. Words the author wrote break out of their line, with no error, in bold text that begins
+with a number. It is the right thing to build.
+
+One blocking finding, five non-blocking. All accepted.
+
+1. **A space the author types before the number does reach the text**, in a link and in a caption. The draft said it does not, and
+   left spaces out. `**[ 1. One](https://a.b)** two` and `:  1. One two` under a table stayed wrong in all five looks, the caption
+   because its spaces are taken away after the escape has run. OQ-18 would have been closed with bold text still broken. Resolved:
+   the rule passes over spaces and tabs before the digits, in both functions. 3,105 documents with no space, one, two, `&#32;` or
+   `&#9;` before the number: 1,530 wrong without this and none with it. No page of the 173 runs moves, and of 681 earlier documents
+   the ten with such a space.
+
+Taken in as well: `**1.**` alone cannot fail and went to case (3); what case (1) compares is said; two sentences that say no escape
+runs at the keywords are in the close-out; and what the counts of prediction 2 are.
+
+**Every place that writes a `[`** was gone through, by the author and by the reviewer apart: a `[` with no `\` before it is the
+emitter's. Code, a formula, a citation, a reference, a link's address and an image's words never leave a bare one before text. Only
+the block around a heading and the keywords put the bracket in after the words.
+
+### Correction to round 1 of Phase 26 — 2027-01-01 — the author — **no verdict changes**
+
+Round 1's entry says that 1,176 documents of several diagrams *are the same page for page*. That was not measured with the rule as
+the review left it. It is now: **1,175 are, and one is not.** In `thesis`, two columns, two small diagrams follow one another and the
+first has a note of 20 words. Both stood apart before, the first with its note on page 1. Now the first waits, and it, its note and
+the second stand on page 2. Nothing parts and nothing is lost: it is the cost the phase names, a diagram that waits. 45 others
+differ by 0.02pt or less. The 1,356 documents of one diagram were compared again and are equal byte for byte.
+
 ### Round 3 — Phase 26 only — 2027-01-01 — the same generalist, resumed with the author's changelog — **READY (converged)**
 
 Verdict: `READY`, zero blocking and nothing new. Phase 26's `reviewed` is set to 2027-01-01. The round was asked for because a

@@ -139,7 +139,7 @@ phases:
     cut: null
     by: null
   - name: "Phase 27 — a number that begins bold text"
-    reviewed: null
+    reviewed: 2027-01-01
     shipped: null
     cut: null
     by: null
@@ -938,7 +938,8 @@ described.
   because it has a buffer of its own. In a chapter's title it does more: `# **1. One[^n]** two`
   prints the note a second time on the contents page, because `bare` does not look inside a list. Answerable from the code; it needs a phase, and blocks
   none. Phase 24 does not touch it. **RESOLVED (2026-12-31), in Phase 27:** a `[` the emitter wrote
-  begins a line for the escape rule, as a newline does. A keyword was one more place.
+  begins a line for the escape rule, as a newline does. A keyword was one more place. A link's text is
+  right only without a space before the number, and so is a caption: the rule passes over spaces.
 
 ## 4. Implementation phases
 
@@ -5496,23 +5497,29 @@ them. It settles OQ-18.
 takes three lines. There is no error. It is in bold, slanted and struck text that begins with
 digits, a full stop and a space or a line break, in every look, and in every place that holds such
 text: a paragraph, a heading, a list, a task, a cell, a caption, a quote, a note, an abstract. In a
-chapter's title the contents page and the line at the top are wrong with it. **A keyword is one
-more place**, after the first: `alpha; 1. One; 2026. Two` prints its numbers on lines of their
-own.
+chapter's title the contents page and the line at the top are wrong with it. **A keyword is one more
+place**, after the first: `alpha; 1. One; 2026. Two` prints its numbers on lines of their own. **A
+space before the number changes nothing**, and it hides one that is right without it: a link's text,
+`[ 1. One](https://a.b) two`, and a caption with two spaces after the colon, `:  1. One`.
 
 **The cause.** The source is `#strong[1. One] two`. To Typst a `[` begins a line, and a number and a
 full stop there begin a numbered list. `core/src/emit.rs:line_is_all_digits` looks back to the last
-newline alone.
+newline alone, and a space there ends its search, where Typst skips it.
 
-**The rule.** A line begins after a newline **or after a `[` the emitter wrote**. Digits from there
-to a full stop, and the full stop is `\.`. An author's own bracket is `\[` in the buffer, so the two
-are never confused, and nothing new is kept on the walk.
+**The rule.** A line begins where the buffer begins, after a newline, **or after a `[` the emitter
+wrote**. From there **any spaces and tabs**, then digits to a full stop, and the full stop is `\.`.
+An author's own bracket is `\[` in the buffer, so the two are never confused, and nothing new is
+kept on the walk. What reaches the buffer without the escape never leaves a bare `[` before text:
+code ends in `)`, a formula in `$`, a citation and a reference in `)`, and a link's address and an
+image's words are strings that a `)` closes. A link's text, a note, a cell, an item and a caption
+each begin a buffer of their own. A caption and a keyword lose the spaces at their ends later, so
+the number stands straight after the `[` there.
 
-- **Scope, `core/src/emit.rs` alone.** `line_is_all_digits` asks for that `[` too. Where a bracket
-  is written *after* its words, the `\` goes in with the bracket, through one small function,
-  `number_stop`, which says where the full stop stands. Two places do that: the block around a
-  heading, where it takes the place of what Phase 24 wrote for the same purpose, and
-  `core/src/emit.rs:close_keywords`.
+- **Scope, `core/src/emit.rs` alone.** `line_is_all_digits` asks for that `[` too, and passes over
+  spaces and tabs before the digits. Where a bracket is written *after* its words, the `\` goes in
+  with the bracket, through one small function, `number_stop`, which says where the full stop stands
+  and passes over them too. Two places do that: the block around a heading, where it takes the place
+  of what Phase 24 wrote for the same purpose, and `core/src/emit.rs:close_keywords`.
 - **Two rules, not three (decision, recorded).** Phase 24's number that begins a heading's block and
   this one are the same rule: a bracket begins a line. Phase 23's is another: what follows the *end*
   of a call, where Typst still reads code. They never meet, since one looks at a `[` and the other
@@ -5526,21 +5533,28 @@ are never confused, and nothing new is kept on the walk.
   1. **No golden, no fixture and no README line changes**, and no page. **One source does**:
      `samples/showcase/showcase.md` has `*1.1*`, and its source reads `#emph[1\.1]`. Of the 173 runs
      every PDF is equal, byte for byte.
-  2. 1,353 documents with the fault, in five looks and fourteen places, all have their words in one
-     line after it. 1,134 with a form that is right today have the same PDF, byte for byte.
+  2. Documents made by a script for this phase, in five looks and the places named above: 1,353 with
+     the fault all have their words in one line after it, and 1,134 with a form that is right today
+     have the same PDF, byte for byte. Of 3,105 more, with no space, one, two, `&#32;` or `&#9;`
+     before the number, 1,530 are wrong while spaces are not passed over, and none with the rule as
+     it stands (measured on 2027-01-01).
   3. `alpha; 1. One; 2026. Two` is one line in every look, where it was four. The source is
      `#keywords(([alpha], [1\. One], [2026\. Two]))`.
 
 - **Exit gate:** four cases, (1) and (2) read from the compiled page in all five looks.
 
-  (1) **The words stay in their line**, the same as those of the same text with `1)` in the place of
-  `1.`, but for that mark. In a paragraph: `**1. One** two`, the same slanted and struck,
-  `In **2026. A year** it was`, `a **1. One** b *2. Two* c`, `**1.**` alone, `**1.` with a line
-  break after it, and `` **`x`1. One** ``. **Bold in slanted text** and the other way round, and all
-  three at once. **A number in pieces**: `**1&#46; One**`, `**&#49;. One**` and `**1.&#32;One**`. A
-  link inside bold, and bold inside a link. Then `**1. One** two`, the same slanted, and
-  `**1&#46; One** two` in **every place** the fault names, and in a heading with a note. In a
-  chapter's title, on the contents page and in the line at the top too, and the note once.
+  (1) **The words stay in their line**, against the same text with `1)` in the place of `1.`: as
+  many lines, at the same heights to 0.05pt, and the same words in each, but for that mark. Not the
+  places across, since `)` is wider. In a paragraph: `**1. One** two`, the same slanted and struck,
+  `In **2026. A year** it was`, `a **1. One** b *2. Two* c`, `**1.` with a plain line break after
+  it, and `**1. One [two](https://a.b)** x`. **Bold in slanted text** and the other way round, and
+  all three at once. **A number in pieces**: `**1&#46; One**`, `**&#49;. One**` and
+  `**1.&#32;One**`. Bold inside a link. **A space first**: `[ 1. One](https://a.b) two`, `**[ 1.
+  One](https://a.b)** two`, `**&#32;1. One** two`, `**&#9;1. One** two`, `&#32;1. One two` on the
+  second line of a paragraph, and `:  1. One two` under a table and under a listing. Then `**1.
+  One** two`, the same slanted, and `**1&#46; One** two` in **every place** the fault names, and in
+  a heading with a note. In a chapter's title, on the contents page and in the line at the top too,
+  and the note once.
 
   (2) **Keywords**: `alpha; 1. One; 2026. Two`, in one line, with the look's own mark between them.
   `1\. One; b` is right today and keeps its source, with one `\` and not two. Without the author's
@@ -5549,17 +5563,21 @@ are never confused, and nothing new is kept on the walk.
   (3) **What is right today stays**, by the source, as literals in `emit.rs`. *Unchanged to the
   byte:* bold that begins with `1)`, `-`, `+`, `=`, `/`, a letter, code or a formula; a number later
   in the bold text, `**One 2. two**`; one after the bold, `**One**1. two`, which is Phase 23's; the
-  author's bracket, `\[1. One\]`, `x \[2020. y\]` and `**\[1. One\]**`; and `x 1. One` with no
-  bold. *With one `\` more and the same page:* `**1.5 One**`, `**1.One**` and `**0.5.0**`. Every
-  literal of Phase 24 for a number that begins a heading holds as it is.
+  author's bracket, `\[1. One\]`, `x \[2020. y\]` and `**\[1. One\]**`; `\[ 1. One\]`, and `x 1.
+  One` with no bold; code before the number, `` **`x`1. One** ``. *With one `\` more and the same
+  page:* `**1.5 One**`, `**1.One**`, `**0.5.0**` and `**1.** two`. *And one in a heading with a
+  note:* `## &#32;1. One two[^n]` is `== #[ 1\. One two#footnote[Note.]<fn-1>]`. Every literal of
+  Phase 24 for a number that begins a heading holds as it is.
 
   (4) **The rest does not move**: the build after Phase 26 against the build after this phase, by a
   script that is run once and does not stay, over the 173 runs. `git diff` names `emit.rs`,
   `page_tests.rs` and documentation, and no `pub` line changes: **the frontmatter keys and the
   public API are unchanged.**
 
-  **What it costs in `cargo test`.** 476 documents made for these cases took 12 seconds there, one after
-  another, and are spread over several `#[test]` functions as Phase 26's are.
+  **What it costs in `cargo test`.** 476 documents made for these cases took 12 seconds there, one
+  after another, and are spread over several `#[test]` functions as Phase 26's are. With the gates
+  of Phases 24 to 26 beside them, spread over 16 functions, the library's tests take 63 seconds on
+  eight cores, and 31 without.
 
   | The wrong fix | Caught by |
   | --- | --- |
@@ -5571,19 +5589,27 @@ are never confused, and nothing new is kept on the walk.
   | After a `]` too | (3), at `**One**1. two` |
   | Every number and full stop | (3), at `**One 2. two**` and `x 1. One` |
   | The keywords forgotten | (2) |
+  | Spaces not passed over | (1), at a space first |
+  | Spaces passed over in `line_is_all_digits` alone | (3), at the heading with a note |
+  | Spaces passed over as far as the author's `[` | (3), at `\[ 1. One\]` |
 
 - **Close-out.** `README.md`: none needed. It does not speak of the fault, and what it says of
   escaping is true now where it was not. `rules/pipeline.md`, where **`max_lines` moves to the
   measured count**:
   - *"A `.` is escaped when every character before it on the output line is a digit"*: or every one
-    back to a `[` the emitter wrote;
+    back to a `[` the emitter wrote, with spaces and tabs before them passed over;
   - *"two inserts excepted"* and *"One insert is the equation label's"*, as Phase 24 leaves them:
-    that phase's insert for a number is now `number_stop`'s.
+    that phase's insert for a number is now `number_stop`'s;
+  - *"no escape runs there at all"*, of the keywords: one does now, for a number that begins one.
 
-  The comments: over `line_is_all_digits`, *"since the last newline"* over `escape_into`, and at the
-  block of a heading. **OQ-18 is resolved here. Letur:** nothing to change. **Commit plan: two
-  commits, one push**: `fix(mpdf-001)`, then `spec(mpdf-001)`. **The release follows this phase**,
-  for the four.
+  The comments: over `line_is_all_digits`, *"since the last newline"* over `escape_into`, at the
+  block of a heading, and *"No escape runs here at all"* over `close_keywords`. **OQ-18 is resolved
+  here. Letur:** nothing to change. **Commit plan: two commits, one push**: `fix(mpdf-001)`, then
+  `spec(mpdf-001)`. **The release follows this phase**, for the four.
+
+- **Not in this phase.** A line separator, a form feed or a carriage return written as an entity
+  before the number, `**&#8232;1. One** two`: Typst begins a new line there. Each is older than this
+  phase, outside bold too, and none can be typed by accident. `&nbsp;` is safe.
 
 
 <!--
