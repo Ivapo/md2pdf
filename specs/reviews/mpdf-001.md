@@ -2,6 +2,47 @@
 
 Append-only. One heading per round, newest first.
 
+### Implementation note — Phase 24 — 2027-01-02 — the gate held, and every prediction with it
+
+**The gate.** Cases (1) to (5) are 26 tests in `core/src/page_tests.rs`. Cases (1), (2) and (4) are one test for each look, so that
+they run side by side. In the chapter looks the heading, the contents page and the line at the top are read and compared each by
+itself. Case (5)'s source is compared whole, in all five looks.
+
+**Could they fail?** With the new tests on the whole of `66e80f4`, 23 fail and three pass: the two of case (5) that hold what was
+right, and the one of case (3) for an author's own `\\`, which is right there too and stands for the wrong fixes. With only the old
+`emit.rs` under them, case (4) passes as well, in all five looks: its rule is the one in `lib.rs` and nothing else.
+
+**One thing is built otherwise than the prototype.** The phase says that a heading's place lies inside a call of `footnote`. The
+prototype looked that place up for each heading, from the top of the document. On 300 headings that took 65 ms of the 390 ms of a
+second compile, in a release build, and on 1,000 about 470 ms: it grows with the square. `core/src/lib.rs:headings_in_notes` walks
+the tree once, in 0.8 ms and 3 ms. The rule is the same.
+
+**Case (6), measured**, the build at `66e80f4` against this phase's, in two trees with a target directory each: 88 files, 173 runs,
+142 PDFs and 31 refusals on each side, and every source, every PDF and every message is the same bytes. The old build refused the
+second citation of case (1) with *referenced element should be a footnote*, and the new one accepted it. `git diff` names no golden
+and not `frontmatter.rs`, and no `pub` line of `lib.rs` changed.
+
+**The predictions.** One test of the suite failed and is turned round. No run of case (6) changed. The baselines are those of
+prediction 3 to 0.01pt, and the second line of a `##` stands where the phase puts it. The size is 33 lines of code in `emit.rs`
+where about 50 were named, or 64 with comments, 21 in `lib.rs` and one in `chapters.typ`.
+
+**The wrong fixes**, built again as 18 switches on the finished code, in a tree of their own, for the sixteen rows: two each for the
+block in the wrong place and for the `\` at a caption's end, and the anchor of its own, which had not been built before. With none
+on, the 26 tests and the golden ones pass. **All fail, each in the case or cases its row names.** The block around every note moves
+nine goldens and the block around every heading 42. Case (4) first had no heading that ends in its only note and is cited again,
+so that row failed in case (1) alone; the document is in now, and the row fails in both.
+
+**Found beside it and left alone**, in a document in chapters with a contents page and numbered headings: a chapter's title with a
+note, and an image nearly as high as the page straight under it. The page the chapter should open holds the note and nothing else,
+and the title stands on the next. `66e80f4` does the same where the note ends the title. Where the note is in the middle the title
+was cut short there and stayed, so it does it since this phase. Words between the title and the image keep it right. It is of the
+kind Phase 26 names, a note that begins on a page before its number.
+
+**The time.** The suite is 417 passed, none failed and one ignored, where it was 391. Of the library's tests, the 100 old ones take
+58 seconds and all 126 take 86, one run after the other on eight cores that also had other work. On a calmer machine the 100 took
+34 and the 26 alone 26 to 30. The phase's estimate was nine seconds more; case (4) is the dearest part, with documents of up to 20
+pages, each compiled once for its pages and once for its anchors.
+
 ### Round 2 — Phase 27 only — 2027-01-01 — the same generalist, resumed with the author's changelog — **READY (converged)**
 
 Verdict: `READY`, zero blocking, one non-blocking, taken in: OQ-18's `RESOLVED` line names the spaces now. Phase 27's `reviewed` is

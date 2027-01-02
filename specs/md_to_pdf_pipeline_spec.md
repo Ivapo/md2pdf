@@ -125,7 +125,7 @@ phases:
     by: null
   - name: "Phase 24 — a note or a line break inside a heading"
     reviewed: 2026-12-31
-    shipped: null
+    shipped: 2027-01-02
     cut: null
     by: null
   - name: "Phase 25 — the date, the reference list's name and a heading without a number"
@@ -4758,7 +4758,8 @@ contents page lists it. All of that stays.
   lines in `emit.rs`, 20 in `lib.rs`, one in `chapters.typ`.
 
   1. No golden moves. In the whole suite one test fails, and it is the one that holds the old
-     decision: `golden_test.rs:a_heading_inside_a_footnote_definition_withdraws_the_anchors`.
+     decision: `a_heading_inside_a_footnote_definition_withdraws_the_anchors` in `golden_test.rs`.
+     *(Built 2027-01-02: it is `a_heading_inside_a_footnote_definition_keeps_the_anchors` now.)*
   2. Of the 173 runs of case (6) **none changes, in the source or in the PDF**.
   3. A `#` heading of two lines, *Title* and *second line*, the first thing in a document with
      `headings: 2` and no title, has its baselines, in pt from the top of the page: `article` 79.90

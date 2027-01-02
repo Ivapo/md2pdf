@@ -42,7 +42,7 @@ covers: >
   compile reports,
   the Typst world and its bundled fonts, the CLI contract, and the fetch the CLI makes when
   asked and the guards it keeps
-max_lines: 1576
+max_lines: 1597
 generated: 2026-09-04
 ---
 
@@ -132,6 +132,14 @@ break is a `\` before a newline; the same `\` before text is an escape sequence 
 thematic break calls `divider`, which every look exports and whose look the emitter decides
 nothing about.
 
+**A heading that holds a line break or a note's first reference is a content block**:
+`= #[One#footnote[Note.]<fn-1> two]`. Typst ends a heading at a line's end and at a label, and
+nothing inside a block ends the heading around it. Every other heading is `= ` and its words.
+`core/src/emit.rs:Walk` has `heading`, where the open heading's words begin and whether it holds
+one of the two; `core/src/emit.rs:hold` marks it, and the heading's end writes the block. A
+break inside bold or a link marks it too. A plain break is a space on the page and a hard one
+begins a second line.
+
 A link is `#link("…")[…]`. The inline, reference and autolink forms all arrive as one
 `Tag::Link` with the destination already resolved, so one arm serves them all; an
 unresolved reference produces no link event at all and stays literal text. The URL goes
@@ -187,7 +195,8 @@ cells: pulldown-cmark pads a short row and drops the excess, following GFM, so t
 arrives as the empty content block `[]`.
 
 A footnote reference is `#footnote[…]<fn-N>` at its first use and `#footnote(<fn-N>)` at
-every later one, Typst's own form for pointing at a footnote that already exists. `N`
+every later one, Typst's own form for pointing at a footnote that already exists. A heading
+that holds a first one is a content block, as above, or the label would land on it. `N`
 counts labels by first use, and the emitter writes no numbers: Typst numbers footnotes in
 placement order, which is the order GFM numbers them in. The user's label text never
 reaches the output, because a markdown label may hold any character and a Typst label may
@@ -616,15 +625,17 @@ the two `'\n'` the paragraph arms pushed for a paragraph that is consumed rather
 printed. `core/src/emit.rs:Figure::live` verifies the point where it is spent rather than
 clearing it from the walk's other arms — same frame depth, same recorded call, only
 separator newlines after it — which holds because every write into a `bufs` frame that is
-not one of this file's five truncates is an append, two inserts excepted;
+not one of this file's five truncates is an append, three inserts excepted;
 `core/src/emit.rs:take_member`, `core/src/emit.rs:close_group`,
 `core/src/emit.rs:close_abstract` and `core/src/emit.rs:close_keywords` are the other
 truncates — the count read *two* from Phase 5 until Phase 11 re-measured it, and nothing
 mechanical reads it. One insert is the equation label's, and it is narrower than it looks: it
 lands at the end of a *live* `Equation` record, so by that record's own liveness nothing but
-newlines stands after it in the frame, and no offset read afterwards points past it. The
-other is the `\` that `core/src/emit.rs:escape_after` puts before a full stop already
-written, which is the last byte of the buffer then. The record's `captioned` flag is the one
+newlines stands after it in the frame, and no offset read afterwards points past it. Another
+is the `\` that `core/src/emit.rs:escape_after` puts before a full stop already written, which
+is the last byte of the buffer then. The third is the `#[` a heading's end puts before the
+heading's words, with the `\` of a number that begins them: the one record it can move is an
+equation's in that heading, which is dead by the `]` after it. The record's `captioned` flag is the one
 thing those three checks cannot supply: a spliced region carries `#figure(…)`, which the
 content check accepts.
 
@@ -770,7 +781,9 @@ of what stands in the buffer: `core/src/emit.rs:escape_into` has turned `{#fig-t
 the unescaped copy the walk keeps for exactly this test, and the group is stripped from
 the buffer as its own escaped form — exact for a group in plain text, because it opens with
 `{`: of the escape's two positional rules one looks back no further than the last newline, and
-the other asks only what a piece begins with. The emptiness test
+the other asks only what a piece begins with. A hard break before the group goes with it: an
+odd run of `\` at the end loses its last one, and the white space before it, until the run is
+even or gone. An even run is the author's own, each `\` written as two. The emptiness test
 runs after the strip, so a line carrying a name and no words is refused as a caption with
 no text.
 
@@ -1124,7 +1137,9 @@ space in Typst, and `/`, which opens a `//` line comment.
 
 Two rules depend on position. A `.` is escaped when every character before it on the
 output line is a digit, because `2. text` at a line start opens a Typst enumeration.
-`core/src/emit.rs:line_is_all_digits` is that test.
+`core/src/emit.rs:line_is_all_digits` is that test. A heading's words have `= ` before them, so
+`= 1. One` needs no `\`; where the heading is a content block the line begins with the block, and
+the heading's end writes the `\`: `= #[1\. One…]`.
 
 **The other is for text straight after a call**, where Typst is still reading code: a `;`
 ends the call and is lost, a `(` is more arguments, and a `.` before a letter is a field.
@@ -1208,7 +1223,8 @@ document's own children and sets them on one page of one column, in the author's
 long abstract runs on. An emitter that wrapped the body would lose them with no error, and a
 test in `core/src/page_tests.rs` holds that it does not. That file reads the lines of each
 page, with their places and sizes, off the compiled frames. A title set again, in the line
-at the top and on the contents page, goes through `bare`, which drops its footnotes and citations.
+at the top and on the contents page, goes through `bare`, which drops its footnotes, its
+citations and its line breaks; the newline after a break is the space there.
 
 **The contents page is `chapters.typ`'s `contents-page`.** `contents(depth: 2)` returns a `metadata`
 value too, and `chaptered` sets the page after the front matter and before everything else, by a
@@ -1501,7 +1517,7 @@ author writes the dateline.
 `core/src/lib.rs:md_to_pdf_with_anchors` returns a `core/src/lib.rs:Rendered` — the bytes,
 and one `core/src/lib.rs:Anchor` per heading pairing the markdown line with the page its
 compiled form landed on. **The anchor is a heading because the Nth markdown heading is the
-Nth compiled one**, so no source map is needed and, load-bearing, **the emitter writes
+Nth compiled one outside a note**, so no source map is needed and, load-bearing, **the emitter writes
 nothing for it**: `core/src/emit.rs:Walk` records each heading's line in a `headings` field
 that never reaches the output, so no golden file moves.
 
@@ -1512,13 +1528,18 @@ out**: `typst` re-exports `typst-library`, `typst-syntax` and `typst-utils` and 
 value work, a helper taking it as a parameter would need a new pinned dependency. The PDF
 export comes *before* the query for the same reason: it is what pins that type.
 
-`core/src/lib.rs:anchors_from` pairs the two collections **by ordinal, and answers nothing
-when their counts differ**. The mismatch is real rather than defensive: a heading inside a
-footnote definition is walked by `core/src/emit.rs:collect_definitions` into a `Walk` that
-is discarded, and its content is spliced in at the *reference*, so the document typesets a
-heading the walk never counted. Two limits, recorded: it catches one extra or one missing
-and not one of each, and what it guards is a consumer's mis-scroll rather than a wrong
-document — no byte of the PDF depends on it.
+**A heading inside a note is left out first, and has no anchor.**
+`core/src/emit.rs:collect_definitions` walks it into a `Walk` that is discarded, and its content
+is spliced in at the *reference*, so the document typesets a heading the walk never counted.
+`core/src/lib.rs:headings_in_notes` finds each in the generated source, inside a call of
+`footnote` at any depth. They are not counted, because how often one is typeset is Typst's to
+know: a note in a table's head is set again on every page, and one in a float may not be set. It
+is one pass over the syntax tree; a lookup for each heading grows with the square of the document.
+
+`core/src/lib.rs:anchors_from` then pairs the two collections **by ordinal, and answers nothing
+when their counts differ**. That is a guard: no document is known to reach it. Two limits,
+recorded: it catches one extra or one missing and not one of each, and what it guards is a
+consumer's mis-scroll rather than a wrong document — no byte of the PDF depends on it.
 
 ## The CLI
 
