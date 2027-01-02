@@ -86,13 +86,28 @@
   // while its own numbering is `none` — every figure would read `Table 0.1`. A
   // numbering function returning `none` advances it and puts nothing on the
   // page, where `show heading: it => it.body` would leave the block rule below
-  // nothing to apply to and cost this look its heading spacing. A real
+  // nothing to apply to and cost this look its heading spacing. The rule for a
+  // heading without a number, below, is that body in a block. A real
   // numbering function advances that counter too, so the two keys compose.
   set heading(numbering: if headings != "plain" {
     (..n) => if n.pos().len() <= int(headings) { numbering("1.1", ..n.pos()) }
   } else if figures == "sectioned" { (..n) => none } else { none })
   show heading: set text(weight: "bold", size: 12pt)
   show heading: set block(above: 1.8em, below: 0.85em)
+
+  // A heading without a number starts at the edge of the text, where Typst would
+  // leave the 0.3em it sets after a number, answered as the article look answers
+  // it. The numbering is asked for its answer, and where that is `none` the body is
+  // set in a block, which takes its spacing from the rule above and stays with the
+  // text under it by Typst's own rule for headings.
+  //
+  // It stands *above* the rule that restarts the counters, because the later rule
+  // runs first and must hand the heading on: run first, this one would hand on a
+  // block, and no section would restart its tables.
+  show heading: it => {
+    let number = if it.numbering != none { numbering(it.numbering, ..counter(heading).get()) }
+    if number != none { it } else { block(it.body) }
+  }
 
   // A section restarts every kind's counter. All three are named — this look
   // numbers images, tables and listings separately, so a reset naming one hands
@@ -206,9 +221,10 @@
   // than the markdown wrote, and every heading anchor would be withdrawn with
   // nothing on the page to show for it. This look sets the label to its own
   // heading rhythm — larger and further from the text than the article's, which
-  // is what one wide column has room for.
+  // is what one wide column has room for. `sticky` keeps it with the start of the
+  // list, as Typst keeps a real heading with its text.
   show bibliography: it => {
-    block(above: 1.8em, below: 0.85em, text(size: 12pt, weight: "bold", "References"))
+    block(above: 1.8em, below: 0.85em, sticky: true, text(size: 12pt, weight: "bold", "References"))
     it
   }
 

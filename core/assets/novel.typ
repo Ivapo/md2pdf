@@ -4,7 +4,8 @@
 
 #import "chapters.typ": chaptered, divider, abstract, keywords, diagram, checklist, contents, small-name
 
-// The title page: centred, with 27% of the height empty over it, the date at the foot.
+// The title page: centred, with 27% of the height empty over it, and everything together.
+// The date brings the distance above it, as the authors and the affiliations do.
 #let front-page(title, authors, affiliations, date) = {
   set align(center)
   v(27%)
@@ -17,8 +18,7 @@
   }
   if authors != none { block(above: 1.2cm, text(size: 15pt, authors)) }
   if affiliations != none { block(above: 0.7cm, text(size: 11pt, style: "italic", affiliations)) }
-  v(1fr)
-  if date != none { text(size: 12pt, date) }
+  if date != none { block(above: 1.1cm, text(size: 12pt, date)) }
 }
 
 // What opens a chapter: "Chapter 1" over its title, centred. `label` is `none`

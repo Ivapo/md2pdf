@@ -88,12 +88,30 @@
   //
   // `show heading: it => it.body` reaches the unnumbered page and is refused:
   // it leaves the block rule below nothing to apply to, so a sectioned
-  // document's headings lose their spacing and read as ordinary paragraphs.
+  // document's headings lose their spacing and read as ordinary paragraphs. The
+  // rule for a heading without a number, below, is that body in a block.
   set heading(numbering: if headings != "plain" {
     (..n) => if n.pos().len() <= int(headings) { numbering("1.1", ..n.pos()) }
   } else if figures == "sectioned" { (..n) => none } else { none })
   show heading: set text(weight: "bold")
   show heading: set block(above: 1.4em, below: 0.8em)
+
+  // A heading without a number starts at the edge of the text. Typst sets 0.3em
+  // after a number, and sets it too where the numbering answers `none`, which is
+  // every heading past the depth and every one of a sectioned document under
+  // `plain`. So the numbering is asked for its answer, and where there is none the
+  // body is set in a block of its own. That block says nothing of its spacing or
+  // of staying with the text under it: the rule above gives the first and Typst's
+  // own rule for headings the second. `counter(heading).display()` could not be
+  // asked, because it answers content and never `none`.
+  //
+  // It stands *above* the rule that restarts the counters. The later rule runs
+  // first and hands the heading on, and this one, run first, would hand on a block
+  // that no rule for headings reaches: `Table 2.3` where `Table 2.1` is meant.
+  show heading: it => {
+    let number = if it.numbering != none { numbering(it.numbering, ..counter(heading).get()) }
+    if number != none { it } else { block(it.body) }
+  }
 
   // A section restarts every kind's counter. All three are named, because this
   // look numbers images, tables and listings on counters of their own — a reset
@@ -227,9 +245,11 @@
   // `md_to_pdf_with_anchors` reports and breaks the desktop app's scroll sync
   // with nothing on the page to show for it. So this is styled text, set to the
   // rhythm this look gives a heading without being one. Every other look
-  // picks its own size and spacing.
+  // picks its own size and spacing. `sticky` keeps it with the first lines of the
+  // list, which a real heading would have of itself: without it the label can
+  // stand alone at the foot of a page or a column.
   show bibliography: it => {
-    block(above: 1.4em, below: 0.8em, text(size: 1.2em, weight: "bold", "References"))
+    block(above: 1.4em, below: 0.8em, sticky: true, text(size: 1.2em, weight: "bold", "References"))
     it
   }
 

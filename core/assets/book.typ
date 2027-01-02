@@ -5,7 +5,8 @@
 
 #import "chapters.typ": chaptered, divider, abstract, keywords, diagram, checklist, contents
 
-// The title page: flush left and heavy, under a thick rule, the rest at the foot.
+// The title page: flush left and heavy, under a thick rule, with the date under the
+// authors. The foot holds the affiliations under a thin line, and nothing without them.
 #let front-page(title, authors, affiliations, date) = {
   set align(left)
   v(20%)
@@ -17,10 +18,12 @@
     })
   }
   if authors != none { block(text(size: 15pt, authors)) }
-  v(1fr)
-  if affiliations != none or date != none { line(length: 100%, stroke: 0.5pt) }
-  if affiliations != none { block(above: 0.5cm, text(size: 11pt, affiliations)) }
-  if date != none { block(above: 0.5cm, text(size: 11pt, date)) }
+  if date != none { block(above: 0.7cm, text(size: 11pt, date)) }
+  if affiliations != none {
+    v(1fr)
+    line(length: 100%, stroke: 0.5pt)
+    block(above: 0.5cm, text(size: 11pt, affiliations))
+  }
 }
 
 // What opens a chapter: "Chapter 1" over its title, flush left at the head of

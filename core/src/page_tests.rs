@@ -4,7 +4,7 @@
 //! look: that text straight after a call reads as the author wrote it.
 //!
 //! **Here and not in `tests/`** because the public API returns only bytes. The
-//! exit gates of `mpdf-001` Phases 19 to 24 are written against this file, and each
+//! exit gates of `mpdf-001` Phases 19 to 25 are written against this file, and each
 //! test names the case it is: Phase 19's, where it names no phase.
 
 use super::*;
@@ -798,7 +798,7 @@ fn drawn_by_novel(document: &str, two: bool, last: usize) -> Vec<(usize, Vec<Row
                     rule(332.37, CentredLong(85.04), 0.6).grey(0.4),
                     set(376.26, Centred, "A", 15.0),
                     set(403.20, Centred, "B", 11.0).italic(),
-                    set(742.68, Centred, "D", 12.0),
+                    set(442.27, Centred, "D", 12.0),
                 ],
             ),
             (2, abstract_page()),
@@ -823,7 +823,7 @@ fn drawn_by_novel(document: &str, two: bool, last: usize) -> Vec<(usize, Vec<Row
                     set(409.50, Centred, "A1, E2", 15.0),
                     set(436.44, Centred, "1B", 11.0).italic(),
                     set(451.23, Centred, "2C", 11.0).italic(),
-                    set(742.68, Centred, "D", 12.0),
+                    set(490.31, Centred, "D", 12.0),
                 ],
             ),
             (
@@ -842,7 +842,7 @@ fn drawn_by_novel(document: &str, two: bool, last: usize) -> Vec<(usize, Vec<Row
             vec![
                 set(282.82, Centred, "A", 15.0),
                 set(309.76, Centred, "B", 11.0).italic(),
-                set(742.68, Centred, "D", 12.0),
+                set(348.83, Centred, "D", 12.0),
             ],
         )],
         _ => unreachable!(),
@@ -2814,13 +2814,32 @@ fn tall() -> Vec<Asset> {
 /// A document under one look that numbers two levels of headings and, in chapters, has a
 /// contents page.
 fn numbered(look: Look, columns: u8, text: &str) -> String {
+    counted(look, columns, Counted::Two, text)
+}
+
+/// Which of a document's headings carry a number.
+#[derive(Debug, Clone, Copy)]
+enum Counted {
+    Two,
+    One,
+    /// None does, and every one is counted, because the figures ask for it.
+    Silently,
+}
+
+/// The same document, with the headings numbered as asked.
+fn counted(look: Look, columns: u8, headings: Counted, text: &str) -> String {
+    let keys = match headings {
+        Counted::Two => "headings: 2\n",
+        Counted::One => "headings: 1\n",
+        Counted::Silently => "headings: plain\nfigures: sectioned\n",
+    };
     let contents = if in_chapters(look) {
         "contents: 3\n"
     } else {
         ""
     };
     format!(
-        "---\ntemplate: {}\ncolumns: {columns}\nheadings: 2\n{contents}---\n\n{text}\n",
+        "---\ntemplate: {}\ncolumns: {columns}\n{keys}{contents}---\n\n{text}\n",
         look.0
     )
 }
@@ -2835,6 +2854,8 @@ fn plain(text: &str) -> String {
 /// on. Then every line that says a note or cites one in the text.
 struct Said {
     heading: Vec<String>,
+    /// Where each line of the heading begins, a list's bullet passed over.
+    edges: Vec<f64>,
     contents: Vec<String>,
     top: Vec<String>,
     notes: Vec<String>,
@@ -2853,6 +2874,19 @@ fn said(md: &str, look: Look) -> Said {
     };
     // Nothing else in these documents says one of these words.
     let title = ["One", "two", "three", "Title", "second", "third"];
+    let opens = usize::from(chapters);
+    let edges = pages[opens]
+        .iter()
+        .filter(|line| title.iter().any(|word| line.text.contains(word)))
+        .map(|line| {
+            let on = |mark: &&Mark| mark.words.is_some() && (mark.y - line.y).abs() < 0.5;
+            let words = marks[opens].iter().filter(on);
+            let edge = words
+                .filter(|mark| self::words(mark) != "•")
+                .map(|mark| mark.left);
+            edge.fold(f64::INFINITY, f64::min)
+        })
+        .collect();
     let notes = pages
         .iter()
         .flat_map(|page| saying(page, 0.0, &["Note.", "Other.", "Text"]))
@@ -2870,6 +2904,7 @@ fn said(md: &str, look: Look) -> Said {
     if !chapters {
         return Said {
             heading: saying(&pages[0], 0.0, &title),
+            edges,
             contents: vec![],
             top: vec![],
             notes,
@@ -2878,6 +2913,7 @@ fn said(md: &str, look: Look) -> Said {
     let listed = entries(&marks[0]);
     Said {
         heading: saying(&pages[1], TOP, &title),
+        edges,
         contents: listed.iter().map(|line| plain(&line.title)).collect(),
         top: head(&pages[2]).into_iter().map(plain).collect(),
         notes,
@@ -2900,8 +2936,9 @@ struct Titled {
     held: Option<&'static str>,
 }
 
-/// The source and all three places, each asked for by itself.
-fn check_title(look: Look, title: &Titled, wrong: &mut Vec<String>) {
+/// The source and all three places, each asked for by itself. A heading without a number
+/// is asked for its edge as well, which is Phase 25's gate (4).
+fn check_title(look: Look, headings: Counted, title: &Titled, wrong: &mut Vec<String>) {
     let (name, chapters) = (look.0, in_chapters(look));
     let first = if title.level == 2 { "# First\n\n" } else { "" };
     let mut text = format!("{first}{}", title.md);
@@ -2915,8 +2952,8 @@ fn check_title(look: Look, title: &Titled, wrong: &mut Vec<String>) {
         // the next one with it.
         text.push_str(&format!("\n\nBody.\n\n{FILLING}"));
     }
-    let md = numbered(look, 1, &text);
-    let what = format!("{name}, {:?}", title.md);
+    let md = counted(look, 1, headings, &text);
+    let what = format!("{name}, {headings:?}, {:?}", title.md);
 
     let (source, marks) = (source(&md), "=".repeat(title.level));
     if !source.contains(&format!("{marks} {}\n", title.typst)) {
@@ -2927,7 +2964,13 @@ fn check_title(look: Look, title: &Titled, wrong: &mut Vec<String>) {
         wrong.push(format!("{what}: no PDF"));
         return;
     };
+    let has_number = match headings {
+        Counted::Two => true,
+        Counted::One => title.level == 1,
+        Counted::Silently => false,
+    };
     let number = match (title.held, title.level, chapters) {
+        (held, _, _) if !has_number => held.unwrap_or("").trim_end_matches('1'),
         (Some(mark), _, _) => mark,
         (_, 2, _) => "1.1",
         (_, _, true) => "",
@@ -2940,6 +2983,17 @@ fn check_title(look: Look, title: &Titled, wrong: &mut Vec<String>) {
             "{what}: the heading: {:?}, not {lines:?}",
             said.heading
         ));
+    }
+    if !has_number {
+        let edges = edges(look);
+        let edge = match title.held {
+            None => edges.text,
+            Some("•1") => edges.list,
+            Some(_) => edges.quote,
+        };
+        if !said.edges.iter().all(|&found| near(found, edge)) {
+            wrong.push(format!("{what}: the edge: {:?}, not {edge}", said.edges));
+        }
     }
     if said.notes != title.notes {
         wrong.push(format!("{what}: the notes: {:?}", said.notes));
@@ -2964,9 +3018,8 @@ fn check_title(look: Look, title: &Titled, wrong: &mut Vec<String>) {
     }
 }
 
-/// Phase 24's gate (1). A note keeps its place in a heading that stays one line, a note
-/// cited twice has one number, and its text stands once, at the foot.
-fn a_note_keeps_its_place_in_a_heading(look: Look) {
+/// The documents of Phase 24's gate (1), which Phase 25's (4) sets again.
+fn titles_with_a_note() -> Vec<Titled> {
     const NOTE: &str = "#footnote[Note.]<fn-1>";
     const AGAIN: &str = "#footnote(<fn-1>)";
     // The number the author typed, and the heading after it; that in Typst, with `@` for
@@ -2995,7 +3048,7 @@ fn a_note_keeps_its_place_in_a_heading(look: Look) {
             .replace('%', AGAIN)
             .replace('+', "#footnote[Other.]<fn-2>")
     };
-    let mut wrong = Vec::new();
+    let mut titles = Vec::new();
     for (number, words, shape, text, printed, once) in shapes {
         let mut notes = vec!["1Note."];
         if words.contains("[^m]") {
@@ -3025,12 +3078,27 @@ fn a_note_keeps_its_place_in_a_heading(look: Look) {
                 notes: notes.clone(),
                 held,
             };
-            check_title(look, &title("", "\n", None), &mut wrong);
-            check_title(look, &title("- ", "\n  ", Some("•1")), &mut wrong);
-            check_title(look, &title("> ", ">\n> ", Some("1")), &mut wrong);
+            titles.push(title("", "\n", None));
+            titles.push(title("- ", "\n  ", Some("•1")));
+            titles.push(title("> ", ">\n> ", Some("1")));
         }
     }
+    titles
+}
+
+/// Every one of these titles, in one look, with the headings numbered as asked.
+fn every_title_holds(look: Look, headings: Counted, titles: &[Titled]) {
+    let mut wrong = Vec::new();
+    for title in titles {
+        check_title(look, headings, title, &mut wrong);
+    }
     none_of(&wrong);
+}
+
+/// Phase 24's gate (1). A note keeps its place in a heading that stays one line, a note
+/// cited twice has one number, and its text stands once, at the foot.
+fn a_note_keeps_its_place_in_a_heading(look: Look) {
+    every_title_holds(look, Counted::Two, &titles_with_a_note());
 }
 
 in_every_look! {
@@ -3042,44 +3110,41 @@ in_every_look! {
     a_note_keeps_its_place_in_a_heading_in_the_thesis THESIS,
 }
 
-/// Phase 24's gate (1), the rest. Straight after a note in a heading the three characters
-/// Typst would read on into print as written. A first citation ends in its label, so only
-/// one more of the same note needs the `\`.
-fn text_after_a_note_in_a_heading_reads_as_written(look: Look) {
-    let mut wrong = Vec::new();
+/// The documents of the rest of that gate. A first citation ends in its label, so only one
+/// more of the same note needs the `\`.
+fn titles_with_text_after_a_note() -> Vec<Titled> {
+    let mut titles = Vec::new();
     for (after, typst, read) in [
         (r"\(two)", "(two)", "(two)"),
         ("; two", "; two", "; two"),
         (".md two", ".md two", ".md two"),
     ] {
-        check_title(
-            look,
-            &Titled {
-                md: format!("# One[^n]{after}"),
-                typst: format!("#[One#footnote[Note.]<fn-1>{typst}]"),
-                level: 1,
-                lines: vec![format!("One1{read}")],
-                once: format!("One{read}"),
-                notes: vec!["1Note."],
-                held: None,
-            },
-            &mut wrong,
-        );
-        check_title(
-            look,
-            &Titled {
-                md: format!("# One[^n] three[^n]{after}"),
-                typst: format!(r"#[One#footnote[Note.]<fn-1> three#footnote(<fn-1>)\{typst}]"),
-                level: 1,
-                lines: vec![format!("One1 three1{read}")],
-                once: format!("One three{read}"),
-                notes: vec!["1Note."],
-                held: None,
-            },
-            &mut wrong,
-        );
+        titles.push(Titled {
+            md: format!("# One[^n]{after}"),
+            typst: format!("#[One#footnote[Note.]<fn-1>{typst}]"),
+            level: 1,
+            lines: vec![format!("One1{read}")],
+            once: format!("One{read}"),
+            notes: vec!["1Note."],
+            held: None,
+        });
+        titles.push(Titled {
+            md: format!("# One[^n] three[^n]{after}"),
+            typst: format!(r"#[One#footnote[Note.]<fn-1> three#footnote(<fn-1>)\{typst}]"),
+            level: 1,
+            lines: vec![format!("One1 three1{read}")],
+            once: format!("One three{read}"),
+            notes: vec!["1Note."],
+            held: None,
+        });
     }
-    none_of(&wrong);
+    titles
+}
+
+/// Phase 24's gate (1), the rest. Straight after a note in a heading the three characters
+/// Typst would read on into print as written.
+fn text_after_a_note_in_a_heading_reads_as_written(look: Look) {
+    every_title_holds(look, Counted::Two, &titles_with_text_after_a_note());
 }
 
 in_every_look! {
@@ -3091,9 +3156,8 @@ in_every_look! {
     text_after_a_note_in_a_heading_reads_as_written_in_the_thesis THESIS,
 }
 
-/// Phase 24's gate (2). A plain break is a space and a hard one begins a second line, and
-/// on the contents page and at the top of a later page both are a space.
-fn a_line_break_in_a_heading_is_a_space_or_a_second_line(look: Look) {
+/// The documents of Phase 24's gate (2), which Phase 25's (4) sets again.
+fn titles_with_a_line_break() -> Vec<Titled> {
     let image = r#"#box(image("a.svg", alt: "x"))"#;
     // What the author writes and the Typst it becomes, with `@` for the break; the words
     // before it and after it as they print; and the one line of the two other places.
@@ -3148,7 +3212,7 @@ fn a_line_break_in_a_heading_is_a_space_or_a_second_line(look: Look) {
             "",
         ),
     ];
-    let mut wrong = Vec::new();
+    let mut titles = Vec::new();
     for (md, typst, before, after, once) in shapes {
         let once = match once {
             "" => format!("{before} {after}"),
@@ -3173,7 +3237,7 @@ fn a_line_break_in_a_heading_is_a_space_or_a_second_line(look: Look) {
                 } else {
                     vec![format!("{before} {after}")]
                 };
-                let title = Titled {
+                titles.push(Titled {
                     md: format!("{}\n{under}", md.replace('@', typed)),
                     typst: format!("#[{}]", typst.replace('@', set)),
                     level,
@@ -3181,8 +3245,7 @@ fn a_line_break_in_a_heading_is_a_space_or_a_second_line(look: Look) {
                     once: once.clone(),
                     notes: notes.clone(),
                     held: None,
-                };
-                check_title(look, &title, &mut wrong);
+                });
             }
         }
     }
@@ -3198,7 +3261,7 @@ fn a_line_break_in_a_heading_is_a_space_or_a_second_line(look: Look) {
             vec!["Title", "second", "third"],
         ),
     ] {
-        let title = Titled {
+        titles.push(Titled {
             md: md.to_string(),
             typst: typst.to_string(),
             level: 1,
@@ -3206,10 +3269,15 @@ fn a_line_break_in_a_heading_is_a_space_or_a_second_line(look: Look) {
             once: "Title second third".to_string(),
             notes: vec![],
             held: None,
-        };
-        check_title(look, &title, &mut wrong);
+        });
     }
-    none_of(&wrong);
+    titles
+}
+
+/// Phase 24's gate (2). A plain break is a space and a hard one begins a second line, and
+/// on the contents page and at the top of a later page both are a space.
+fn a_line_break_in_a_heading_is_a_space_or_a_second_line(look: Look) {
+    every_title_holds(look, Counted::Two, &titles_with_a_line_break());
 }
 
 in_every_look! {
@@ -3227,7 +3295,6 @@ in_every_look! {
 /// deeper heading's at the edge of the text.
 #[test]
 fn a_heading_of_two_lines_stands_at_its_values() {
-    let long = "words that run on ".repeat(8);
     for (look, one, two) in [
         (ARTICLE, 79.90, 98.03),
         (PRESS_RELEASE, 92.78, 110.12),
@@ -3235,44 +3302,50 @@ fn a_heading_of_two_lines_stands_at_its_values() {
         (NOVEL, 219.18, 246.88),
         (THESIS, 189.95, 218.17),
     ] {
-        let name = look.0;
-        let keys = format!("---\ntemplate: {name}\nheadings: 2\n---\n\n");
-        for (level, under) in [("#", "==="), ("##", "---")] {
-            let what = format!("{name}, {level}");
-            let broken = marks(
-                &format!("{keys}Title\\\nsecond line\n{under}\n\nBody.\n"),
-                &[],
-            );
-            let first = &broken[0][at(&broken[0], "Title", &what)];
-            let second = &broken[0][at(&broken[0], "second line", &what)];
-            if level == "#" {
-                assert!(
-                    (first.y - one).abs() < 0.01 && (second.y - two).abs() < 0.01,
-                    "{what}: {} and {}",
-                    first.y,
-                    second.y
-                );
-            }
+        two_lines_stand_at_their_values(look, one, two, "headings: 2\n");
+    }
+}
 
-            let wrapped = marks(&format!("{keys}{level} {long}\n\nBody.\n"), &[]);
-            let mut lines = wrapped[0]
-                .iter()
-                .filter(|mark| words(mark).contains("words that run"));
-            let (_, under) = (lines.next().unwrap(), lines.next().unwrap());
-            let edge: fn(&Mark) -> f64 = match (name, level) {
-                ("novel", "#") => |mark| (mark.left + mark.right) / 2.0,
-                ("thesis", "#") => |mark| mark.right,
-                _ => |mark| mark.left,
-            };
+/// One look under these keys, with the baselines of a `#` heading's two lines.
+fn two_lines_stand_at_their_values(look: Look, one: f64, two: f64, keys: &str) {
+    let long = "words that run on ".repeat(8);
+    let name = look.0;
+    let keys = format!("---\ntemplate: {name}\n{keys}---\n\n");
+    for (level, under) in [("#", "==="), ("##", "---")] {
+        let what = format!("{name}, {level}");
+        let broken = marks(
+            &format!("{keys}Title\\\nsecond line\n{under}\n\nBody.\n"),
+            &[],
+        );
+        let first = &broken[0][at(&broken[0], "Title", &what)];
+        let second = &broken[0][at(&broken[0], "second line", &what)];
+        if level == "#" {
             assert!(
-                agree(edge(second), edge(under)),
-                "{what}: {second:#?} and a long title's {under:#?}"
+                (first.y - one).abs() < 0.01 && (second.y - two).abs() < 0.01,
+                "{what}: {} and {}",
+                first.y,
+                second.y
             );
-            if !in_chapters(look) {
-                assert!(agree(second.left, first.left), "{what}: {second:#?}");
-            } else if level == "##" {
-                assert!(near(second.left, LEFT), "{what}: {second:#?}");
-            }
+        }
+
+        let wrapped = marks(&format!("{keys}{level} {long}\n\nBody.\n"), &[]);
+        let mut lines = wrapped[0]
+            .iter()
+            .filter(|mark| words(mark).contains("words that run"));
+        let (_, under) = (lines.next().unwrap(), lines.next().unwrap());
+        let edge: fn(&Mark) -> f64 = match (name, level) {
+            ("novel", "#") => |mark| (mark.left + mark.right) / 2.0,
+            ("thesis", "#") => |mark| mark.right,
+            _ => |mark| mark.left,
+        };
+        assert!(
+            agree(edge(second), edge(under)),
+            "{what}: {second:#?} and a long title's {under:#?}"
+        );
+        if !in_chapters(look) {
+            assert!(agree(second.left, first.left), "{what}: {second:#?}");
+        } else if level == "##" {
+            assert!(near(second.left, LEFT), "{what}: {second:#?}");
         }
     }
 }
@@ -3675,4 +3748,697 @@ fn bookmarks(md: &str) -> Vec<String> {
             heading.body.plain_text().to_string()
         })
         .collect()
+}
+
+// ---- Phase 25, the date, the reference list's name and a heading without a number ----
+
+/// Where the text begins in a look that is not in chapters, in a list and in a quote.
+struct Edges {
+    text: f64,
+    list: f64,
+    quote: f64,
+}
+
+fn edges(look: Look) -> Edges {
+    let [text, list, quote] = match look {
+        ARTICLE => [70.87, 79.38, 80.87],
+        PRESS_RELEASE => [85.04, 94.40, 96.04],
+        _ => unreachable!("a look for a document in chapters"),
+    };
+    Edges { text, list, quote }
+}
+
+/// The height of everything on a title page, from its top down, for each choice of its
+/// parts: *T* the title, *A* the authors, *B* one affiliation and *D* the date.
+///
+/// The rows with a date in `book` and `novel` are the phase's. All of `thesis` and every
+/// row without a date are what the build before it drew.
+fn title_page_heights(look: Look) -> [(&'static str, &'static [f64]); 15] {
+    match look {
+        BOOK => [
+            ("TABD", &[227.91, 276.64, 314.85, 341.93, 721.27, 742.68]),
+            ("TAD", &[227.91, 276.64, 314.85, 341.93]),
+            ("TBD", &[227.91, 276.64, 312.22, 721.27, 742.68]),
+            ("TD", &[227.91, 276.64, 312.22]),
+            ("ABD", &[237.78, 264.86, 721.27, 742.68]),
+            ("AD", &[237.78, 264.86]),
+            ("BD", &[235.14, 721.27, 742.68]),
+            ("D", &[235.14]),
+            ("TAB", &[227.91, 276.64, 314.85, 721.27, 742.68]),
+            ("TA", &[227.91, 276.64, 314.85]),
+            ("TB", &[227.91, 276.64, 721.27, 742.68]),
+            ("T", &[227.91, 276.64]),
+            ("AB", &[237.78, 721.27, 742.68]),
+            ("A", &[237.78]),
+            ("B", &[721.27, 742.68]),
+        ],
+        NOVEL => [
+            ("TABD", &[292.69, 332.37, 376.26, 403.20, 442.27]),
+            ("TAD", &[292.69, 332.37, 376.26, 415.34]),
+            ("TBD", &[292.69, 332.37, 359.31, 398.39]),
+            ("TD", &[292.69, 332.37, 371.45]),
+            ("ABD", &[282.82, 309.76, 348.83]),
+            ("AD", &[282.82, 321.90]),
+            ("BD", &[280.04, 319.12]),
+            ("D", &[280.84]),
+            ("TAB", &[292.69, 332.37, 376.26, 403.20]),
+            ("TA", &[292.69, 332.37, 376.26]),
+            ("TB", &[292.69, 332.37, 359.31]),
+            ("T", &[292.69, 332.37]),
+            ("AB", &[282.82, 309.76]),
+            ("A", &[282.82]),
+            ("B", &[280.04]),
+        ],
+        THESIS => [
+            ("TABD", &[278.36, 321.29, 346.80, 392.86, 416.96, 456.04]),
+            ("TAD", &[287.63, 330.56, 356.07, 402.13, 441.21]),
+            ("TBD", &[296.08, 339.00, 364.52, 388.62, 427.70]),
+            ("TD", &[305.35, 348.27, 373.79, 412.86]),
+            ("ABD", &[328.07, 352.17, 391.25]),
+            ("AD", &[337.34, 376.42]),
+            ("BD", &[336.04, 375.11]),
+            ("D", &[351.56]),
+            ("TAB", &[293.39, 336.32, 361.83, 407.89, 431.99]),
+            ("TA", &[302.66, 345.59, 371.10, 417.16]),
+            ("TB", &[311.11, 354.03, 379.54, 403.65]),
+            ("T", &[320.38, 363.30, 388.82]),
+            ("AB", &[343.10, 367.20]),
+            ("A", &[352.37]),
+            ("B", &[351.07]),
+        ],
+        _ => unreachable!("a look with no title page"),
+    }
+}
+
+/// What a look draws for these parts, in the order it stands on the page.
+fn title_page(look: Look, parts: &str, heights: &[f64]) -> Vec<Row> {
+    let drawn: [(char, &[fn(f64) -> Row]); 4] = match look {
+        BOOK => [
+            (
+                'T',
+                &[
+                    |y| rule(y, Full, 3.0),
+                    |y| set(y, From(LEFT), "T", 36.0).bold(),
+                ],
+            ),
+            ('A', &[|y| set(y, From(LEFT), "A", 15.0)]),
+            ('D', &[|y| set(y, From(LEFT), "D", 11.0)]),
+            (
+                'B',
+                &[|y| rule(y, Full, 0.5), |y| set(y, From(LEFT), "B", 11.0)],
+            ),
+        ],
+        NOVEL => [
+            (
+                'T',
+                &[
+                    |y| set(y, Centred, "T", 30.0),
+                    |y| rule(y, CentredLong(85.04), 0.6).grey(0.4),
+                ],
+            ),
+            ('A', &[|y| set(y, Centred, "A", 15.0)]),
+            ('B', &[|y| set(y, Centred, "B", 11.0).italic()]),
+            ('D', &[|y| set(y, Centred, "D", 12.0)]),
+        ],
+        THESIS => [
+            (
+                'T',
+                &[
+                    |y| rule(y, Full, 0.8),
+                    |y| set(y, Centred, "T", 27.0).bold(),
+                    |y| rule(y, Full, 0.8),
+                ],
+            ),
+            ('A', &[|y| set(y, Centred, "A", 14.0)]),
+            ('B', &[|y| set(y, Centred, "B", 11.0).italic()]),
+            ('D', &[|y| set(y, Centred, "D", 12.0)]),
+        ],
+        _ => unreachable!("a look with no title page"),
+    };
+    let rows: Vec<fn(f64) -> Row> = drawn
+        .iter()
+        .filter(|(part, _)| parts.contains(*part))
+        .flat_map(|(_, rows)| rows.iter().copied())
+        .collect();
+    assert_eq!(rows.len(), heights.len(), "{}, {parts}", look.0);
+    rows.iter().zip(heights).map(|(row, &y)| row(y)).collect()
+}
+
+/// The page holds these rows and nothing else.
+fn check_page(page: &[Mark], rows: &[Row], what: &str, wrong: &mut Vec<String>) {
+    let same = page.len() == rows.len() && rows.iter().zip(page).all(|(row, mark)| row.holds(mark));
+    if !same {
+        let found: Vec<String> = page
+            .iter()
+            .map(|mark| format!("{:?} {:.2}", mark.words.as_deref().unwrap_or("-"), mark.y))
+            .collect();
+        wrong.push(format!("{what}: {}", found.join(", ")));
+    }
+}
+
+/// Phase 25's gate (1). The date stands under the authors, and under the affiliations in
+/// `novel`; the affiliations of `book` stay at the foot under their thin line, and without
+/// one there is no line there.
+///
+/// Every choice of the four parts is a page of its own, compared whole: each line's height,
+/// edge, size and slope, and each rule. A distance that goes with the part it stands over
+/// is told from one that stays only by leaving the parts out one at a time.
+fn a_title_page_of_any_parts_is_drawn_to_its_values(look: Look) {
+    let mut wrong = Vec::new();
+    for (parts, heights) in title_page_heights(look) {
+        let keys: String = [
+            ('T', "title: T\n"),
+            ('A', "author: A\n"),
+            ('B', "affiliation: B\n"),
+            ('D', "date: D\n"),
+        ]
+        .iter()
+        .filter(|(part, _)| parts.contains(*part))
+        .map(|(_, key)| *key)
+        .collect();
+        let md = format!("---\ntemplate: {}\n{keys}---\n\n# One\n\nBody.\n", look.0);
+        check_page(
+            &marks(&md, &[])[0],
+            &title_page(look, parts, heights),
+            &format!("{}, {parts}", look.0),
+            &mut wrong,
+        );
+    }
+    none_of(&wrong);
+}
+
+in_every_look! {
+    a_title_page_of_any_parts_is_drawn_to_its_values:
+    a_title_page_of_any_parts_is_drawn_to_its_values_in_the_book BOOK,
+    a_title_page_of_any_parts_is_drawn_to_its_values_in_the_novel NOVEL,
+    a_title_page_of_any_parts_is_drawn_to_its_values_in_the_thesis THESIS,
+}
+
+/// Phase 25's gate (1), Phase 20's long document in `book`. The other two looks are held
+/// to theirs by `novel_and_thesis_are_drawn_to_the_values`.
+#[test]
+fn a_long_title_page_is_drawn_to_its_values_in_the_book() {
+    let md = format!("---\n{LONG_TITLED}template: book\n---\n\n# One\n\nBody.\n");
+    let mut wrong = Vec::new();
+    check_page(
+        &marks(&md, &[])[0],
+        &[
+            rule(227.91, Full, 3.0),
+            set(276.64, From(LEFT), "A Rather Long Title", 36.0).bold(),
+            set(314.26, From(LEFT), "about Measuring Rain", 36.0).bold(),
+            set(351.88, From(LEFT), "in the Valley", 36.0).bold(),
+            set(390.09, From(LEFT), "A1, E2", 15.0),
+            set(417.17, From(LEFT), "D", 11.0),
+            rule(706.33, Full, 0.5),
+            set(727.74, From(LEFT), "1B", 11.0),
+            set(742.68, From(LEFT), "2C", 11.0),
+        ],
+        "book, the long one",
+        &mut wrong,
+    );
+    none_of(&wrong);
+}
+
+/// Every place the reference list's name stands: its page, its column, its height, and
+/// whether a line of an entry stands under it in that column. An entry is told by its
+/// words, because the page may have other lines there.
+fn names_of_the_list(pages: &[Vec<Mark>], columns: u8) -> Vec<(usize, usize, f64, bool)> {
+    let column = |mark: &Mark| match columns {
+        2 if mark.left > PAGE.0 / 2.0 => 2,
+        _ => 1,
+    };
+    let mut found = Vec::new();
+    for (index, page) in pages.iter().enumerate() {
+        for name in page.iter().filter(|mark| words(mark) == "References") {
+            let under = page.iter().any(|mark| {
+                mark.y > name.y + 1.0
+                    && column(mark) == column(name)
+                    && ["Holt", "Rather Long", "Filling Lines"]
+                        .iter()
+                        .any(|entry| words(mark).contains(entry))
+            });
+            found.push((index + 1, column(name), name.y, under));
+        }
+    }
+    found
+}
+
+/// Phase 25's gate (2). *References* goes to the next column or page where no line of its
+/// list has room under it, and stays where one has.
+///
+/// `want` is how many lines stand before it, and the page and the column of the name. The
+/// first count of a pair is the last with room and the second the first without, so a
+/// break before every list fails as surely as none.
+fn the_reference_lists_name_stands_with_its_list(
+    look: Look,
+    columns: u8,
+    want: &[(usize, usize, usize)],
+) {
+    let mut wrong = Vec::new();
+    for citations in ["numeric", "author-date"] {
+        for paragraphs in ["spaced", "indented"] {
+            for &(count, page, column) in want {
+                let lines: Vec<String> = (0..count).map(|n| format!("Line {n}")).collect();
+                let md = format!(
+                    "---\ntemplate: {}\ncolumns: {columns}\ncitations: {citations}\n\
+                     paragraphs: {paragraphs}\nbibliography: r.bib\n---\n\n{} [@k0] [@k1].\n",
+                    look.0,
+                    lines.join("\\\n")
+                );
+                let found = names_of_the_list(&marks(&md, &[library(2)]), columns);
+                let holds = matches!(found[..], [(on, across, _, true)]
+                    if (on, across) == (page, column));
+                if !holds {
+                    wrong.push(format!(
+                        "{} at {columns}, {citations}, {paragraphs}, {count} lines: {found:?}",
+                        look.0
+                    ));
+                }
+            }
+        }
+    }
+    none_of(&wrong);
+}
+
+#[test]
+fn the_reference_lists_name_stands_with_its_list_at_one_column_in_the_article() {
+    let want = [(20, 1, 1), (51, 1, 1), (52, 2, 1)];
+    the_reference_lists_name_stands_with_its_list(ARTICLE, 1, &want);
+}
+
+#[test]
+fn the_reference_lists_name_stands_with_its_list_at_two_columns_in_the_article() {
+    let want = [(50, 1, 1), (51, 1, 2), (104, 1, 2), (105, 2, 1)];
+    the_reference_lists_name_stands_with_its_list(ARTICLE, 2, &want);
+}
+
+#[test]
+fn the_reference_lists_name_stands_with_its_list_at_one_column_in_the_press_release() {
+    let want = [(20, 1, 1), (39, 1, 1), (40, 2, 1)];
+    the_reference_lists_name_stands_with_its_list(PRESS_RELEASE, 1, &want);
+}
+
+#[test]
+fn the_reference_lists_name_stands_with_its_list_at_two_columns_in_the_press_release() {
+    let want = [
+        (38, 1, 1),
+        (39, 1, 2),
+        (80, 1, 2),
+        (81, 2, 1),
+        (122, 2, 1),
+        (123, 2, 2),
+    ];
+    the_reference_lists_name_stands_with_its_list(PRESS_RELEASE, 2, &want);
+}
+
+/// Phase 25's gate (2), the long list. One of over a page begins where it began before the
+/// phase, on the first page: the name keeps to the first lines and not to all of them.
+#[test]
+fn a_long_reference_list_begins_on_the_first_page() {
+    let cited: Vec<String> = (0..70).map(|n| format!("[@k{n}]")).collect();
+    let mut wrong = Vec::new();
+    for (look, citations, y) in [
+        (ARTICLE, "numeric", 138.43),
+        (ARTICLE, "author-date", 151.51),
+        (PRESS_RELEASE, "numeric", 167.93),
+        (PRESS_RELEASE, "author-date", 200.01),
+    ] {
+        let md = format!(
+            "---\ntemplate: {}\ncolumns: 1\ncitations: {citations}\nbibliography: r.bib\n---\n\n{}\n",
+            look.0,
+            cited.join(" ")
+        );
+        let pages = marks(&md, &[library(70)]);
+        let found = names_of_the_list(&pages, 1);
+        let holds = matches!(found[..], [(1, 1, at, true)] if near(at, y));
+        if !holds || pages.len() < 2 {
+            let count = pages.len();
+            wrong.push(format!("{}, {citations}, {count} pages: {found:?}", look.0));
+        }
+    }
+    none_of(&wrong);
+}
+
+/// The heading that says this on a page, and the number on its line if it has one.
+fn heading_saying<'a>(page: &'a [Mark], said: &str) -> Option<(&'a Mark, Option<&'a Mark>)> {
+    let heading = page.iter().find(|mark| words(mark) == said)?;
+    let before = |mark: &&Mark| agree(mark.y, heading.y) && mark.left < heading.left;
+    let number = page.iter().filter(before).find(|mark| words(mark) != "•");
+    Some((heading, number))
+}
+
+/// Six headings, one of each level, with a line under each.
+const SIX: [&str; 6] = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"];
+
+fn six_levels() -> String {
+    let headings: Vec<String> = (1..)
+        .zip(SIX)
+        .map(|(level, word)| format!("{} {word}\n\nBody.", "#".repeat(level)))
+        .collect();
+    headings.join("\n\n")
+}
+
+/// Phase 25's gate (3). A heading without a number starts at the edge of the text, and one
+/// with a number, and every one in the three looks in chapters, where it did before the
+/// phase. No baseline moves.
+///
+/// The heights, and the places of the words after a number, are what the build before the
+/// phase drew. Six levels tell a rule for `##` and deeper from one for all.
+fn every_heading_stands_at_its_edge(look: Look) {
+    // The six heights with no number on the page and with some, where a `#` begins, and
+    // where the words after a number of one, two and three levels do.
+    let (plain, numbered, opening, after) = match look {
+        ARTICLE => (
+            [79.90, 122.22, 158.85, 193.88, 228.91, 263.94],
+            [79.90, 122.22, 158.85, 193.88, 228.91, 263.94],
+            70.87,
+            [82.26, 89.73, 94.17],
+        ),
+        PRESS_RELEASE => (
+            [92.78, 139.56, 186.34, 233.11, 279.89, 326.67],
+            [92.78, 139.56, 186.34, 233.11, 279.89, 326.67],
+            85.04,
+            [94.81, 103.90, 113.00],
+        ),
+        BOOK => (
+            [115.98, 204.49, 252.47, 296.30, 339.24, 382.17],
+            [137.12, 225.63, 273.61, 317.45, 360.38, 403.31],
+            LEFT,
+            [0.0, 125.42, 130.77],
+        ),
+        NOVEL => (
+            [189.36, 270.51, 318.49, 362.32, 405.26, 448.19],
+            [219.18, 300.33, 348.30, 392.14, 435.07, 478.00],
+            266.73,
+            [0.0, 125.42, 130.77],
+        ),
+        _ => (
+            [161.98, 259.00, 306.97, 350.81, 393.74, 436.67],
+            [189.95, 286.97, 334.95, 378.78, 421.71, 464.65],
+            421.25,
+            [0.0, 125.42, 130.77],
+        ),
+    };
+    let edge = if in_chapters(look) {
+        LEFT
+    } else {
+        edges(look).text
+    };
+    let mut wrong = Vec::new();
+    for (depth, headings) in ["plain", "1", "2", "3"].into_iter().enumerate() {
+        for figures in ["flat", "sectioned"] {
+            let md = format!(
+                "---\ntemplate: {}\nheadings: {headings}\nfigures: {figures}\n---\n\n{}\n",
+                look.0,
+                six_levels()
+            );
+            let page = &marks(&md, &[])[0];
+            for (index, word) in SIX.into_iter().enumerate() {
+                let y = if depth == 0 { plain } else { numbered }[index];
+                // A chapter's number is a line of its own, over its title.
+                let has_number = index < depth && !(index == 0 && in_chapters(look));
+                let want = match has_number {
+                    true => (after[index], Some((["1", "1.1", "1.1.1"][index], edge))),
+                    false if index == 0 => (opening, None),
+                    false => (edge, None),
+                };
+                let found = heading_saying(page, word);
+                let holds = found.is_some_and(|(heading, number)| {
+                    let same = match (number, want.1) {
+                        (Some(mark), Some((said, left))) => {
+                            words(mark) == said && near(mark.left, left)
+                        }
+                        (None, None) => true,
+                        _ => false,
+                    };
+                    same && near(heading.y, y) && near(heading.left, want.0)
+                });
+                if !holds {
+                    let found = found.map(|(heading, number)| {
+                        let number = number.map(|mark| (words(mark), mark.left));
+                        (heading.y, heading.left, number)
+                    });
+                    wrong.push(format!(
+                        "{}, {headings}, {figures}, {word}: {found:?}, not {y} {want:?}",
+                        look.0
+                    ));
+                }
+            }
+        }
+    }
+    none_of(&wrong);
+}
+
+in_every_look! {
+    every_heading_stands_at_its_edge:
+    every_heading_stands_at_its_edge_in_the_article ARTICLE,
+    every_heading_stands_at_its_edge_in_the_press_release PRESS_RELEASE,
+    every_heading_stands_at_its_edge_in_the_book BOOK,
+    every_heading_stands_at_its_edge_in_the_novel NOVEL,
+    every_heading_stands_at_its_edge_in_the_thesis THESIS,
+}
+
+/// The keys under which a heading in these tests has no number: none at all with every
+/// heading counted, or one for a `#` and none for the rest.
+const SILENT: &str = "headings: plain\nfigures: sectioned\n";
+const ONE_DEEP: &str = "headings: 1\n";
+
+/// Phase 25's gate (3), a heading in a list and in a quote. Its edge is where the other
+/// text there begins. The heights, and the headings with a number, are as before the phase.
+#[test]
+fn a_heading_in_a_list_or_a_quote_starts_at_that_places_edge() {
+    let text =
+        "Text.\n\n- Item.\n\n  # Alpha\n\n  ## Beta\n\n> Quoted.\n>\n> # Gamma\n>\n> ## Delta\n";
+    let mut wrong = Vec::new();
+    for (look, heights, after) in [
+        (ARTICLE, [124.66, 149.20, 208.41, 232.95], [90.77, 92.26]),
+        (
+            PRESS_RELEASE,
+            [140.96, 170.30, 233.27, 262.61],
+            [104.17, 105.81],
+        ),
+    ] {
+        let Edges { list, quote, .. } = edges(look);
+        for (keys, numbered) in [(SILENT, false), (ONE_DEEP, true)] {
+            let md = format!("---\ntemplate: {}\n{keys}---\n\n{text}", look.0);
+            let page = &marks(&md, &[])[0];
+            let first = |place, words| if numbered { words } else { place };
+            for (word, y, place, left) in [
+                ("Alpha", heights[0], ("Item.", list), first(list, after[0])),
+                ("Beta", heights[1], ("Item.", list), list),
+                (
+                    "Gamma",
+                    heights[2],
+                    ("Quoted.", quote),
+                    first(quote, after[1]),
+                ),
+                ("Delta", heights[3], ("Quoted.", quote), quote),
+            ] {
+                let what = format!("{}, {keys:?}, {word}", look.0);
+                let text = &page[at(page, place.0, &what)];
+                assert!(near(text.left, place.1), "{what}: {text:?}");
+                let found =
+                    heading_saying(page, word).map(|(heading, _)| (heading.y, heading.left));
+                if !found.is_some_and(|(top, edge)| near(top, y) && near(edge, left)) {
+                    wrong.push(format!("{what}: {found:?}, not {y} {left}"));
+                }
+            }
+        }
+    }
+    none_of(&wrong);
+}
+
+/// Phase 25's gate (3), a title of more than one line. Without a number every line starts
+/// at the edge of the text, and with one where it did before the phase, under the first
+/// word.
+#[test]
+fn every_line_of_a_long_title_starts_at_one_edge() {
+    let long = "words that run on ".repeat(8);
+    let mut wrong = Vec::new();
+    for (look, heights, after) in [
+        (
+            ARTICLE,
+            [&[79.90, 98.03, 116.16][..], &[78.61, 94.15]],
+            [82.26, 89.73],
+        ),
+        (
+            PRESS_RELEASE,
+            [&[92.78, 110.12][..], &[92.78, 110.12]],
+            [94.81, 103.90],
+        ),
+    ] {
+        let edge = edges(look).text;
+        for (keys, level, left) in [
+            (SILENT, 1, edge),
+            (SILENT, 2, edge),
+            (ONE_DEEP, 2, edge),
+            (ONE_DEEP, 1, after[0]),
+            ("headings: 2\n", 2, after[1]),
+        ] {
+            let marked = "#".repeat(level);
+            let md = format!(
+                "---\ntemplate: {}\n{keys}---\n\n{marked} {long}\n\nBody.\n",
+                look.0
+            );
+            let page = &marks(&md, &[])[0];
+            let lines: Vec<(f64, f64)> = page
+                .iter()
+                .filter(|mark| {
+                    ["words", "that", "run on"]
+                        .iter()
+                        .any(|one| words(mark).contains(one))
+                })
+                .map(|mark| (mark.y, mark.left))
+                .collect();
+            let want = heights[level - 1];
+            let holds = lines.len() == want.len()
+                && lines
+                    .iter()
+                    .zip(want)
+                    .all(|(line, &y)| near(line.0, y) && near(line.1, left));
+            if !holds {
+                wrong.push(format!(
+                    "{}, {keys:?}, {marked}: {lines:?}, not {left}",
+                    look.0
+                ));
+            }
+        }
+    }
+    none_of(&wrong);
+}
+
+/// Phase 25's gate (3), the foot of a page. A heading without a number that has no room for
+/// a line under it goes to the next page with its text, as before the phase.
+#[test]
+fn a_heading_at_the_foot_goes_with_its_text() {
+    let mut wrong = Vec::new();
+    for (look, count, heading, text) in [
+        (ARTICLE, 51, 78.61, 94.79),
+        (ARTICLE, 52, 78.61, 94.79),
+        (PRESS_RELEASE, 40, 92.78, 110.22),
+    ] {
+        let lines: Vec<String> = (0..count).map(|n| format!("Line {n}")).collect();
+        let md = format!(
+            "---\ntemplate: {}\n{ONE_DEEP}---\n\n{}\n\n## Beta\n\nBody.\n",
+            look.0,
+            lines.join("\\\n")
+        );
+        let found: Vec<(usize, String, f64)> = (1..)
+            .zip(marks(&md, &[]))
+            .flat_map(|(number, page)| {
+                page.into_iter()
+                    .map(move |mark| (number, words(&mark).to_string(), mark.y))
+            })
+            .filter(|(_, said, _)| !said.starts_with("Line"))
+            .collect();
+        let holds = matches!(&found[..], [(2, one, top), (2, two, under)]
+            if one == "Beta" && two == "Body." && near(*top, heading) && near(*under, text));
+        if !holds {
+            wrong.push(format!("{}, {count} lines: {found:?}", look.0));
+        }
+    }
+    none_of(&wrong);
+}
+
+/// Phase 25's gate (3), the counters. A section that prints no number still restarts its
+/// tables, which a rule that stands below the one that restarts them would undo.
+#[test]
+fn a_section_without_a_number_restarts_its_tables() {
+    let table = "| a |\n| - |\n| b |\n\n: Words.\n\n";
+    let mut wrong = Vec::new();
+    for look in [ARTICLE, PRESS_RELEASE] {
+        let md = format!(
+            "---\ntemplate: {}\n{SILENT}---\n\n# One\n\n{table}## Sub\n\n{table}# Two\n\n{table}",
+            look.0
+        );
+        let found: Vec<String> = pages(&md, &[])
+            .iter()
+            .flatten()
+            .map(|line| plain(&line.text))
+            .filter(|line| line.starts_with("Table"))
+            .map(|line| line.chars().take("Table 1.1".len()).collect())
+            .collect();
+        if found != ["Table 1.1", "Table 1.2", "Table 2.1"] {
+            wrong.push(format!("{}: {found:?}", look.0));
+        }
+    }
+    none_of(&wrong);
+}
+
+/// Phase 25's gate (3), its last. A heading set in the look's own block is still a heading:
+/// the document has an anchor and a bookmark for each.
+#[test]
+fn a_heading_without_a_number_keeps_its_anchor_and_its_bookmark() {
+    for look in [ARTICLE, PRESS_RELEASE] {
+        for keys in [SILENT, ONE_DEEP] {
+            let what = format!("{}, {keys:?}", look.0);
+            let md = format!("---\ntemplate: {}\n{keys}---\n\n{}\n", look.0, six_levels());
+            let want: Vec<(usize, usize)> = (1..)
+                .zip(md.lines())
+                .filter(|(_, line)| line.starts_with('#'))
+                .map(|(number, _)| (number, 1))
+                .collect();
+            assert_eq!(want.len(), SIX.len(), "{what}");
+            let found: Vec<(usize, usize)> = md_to_pdf_with_anchors(&md, &[])
+                .unwrap()
+                .anchors
+                .iter()
+                .map(|anchor| (anchor.location.line, anchor.page))
+                .collect();
+            assert_eq!(found, want, "{what}: the anchors");
+            assert_eq!(bookmarks(&md), SIX, "{what}: the bookmarks");
+        }
+    }
+}
+
+/// Phase 25's gate (4). Phase 24's headings with a note, where no heading prints its
+/// number: each starts at the edge of its place, and all else that phase asks holds.
+fn a_note_keeps_its_place_in_a_heading_without_a_number(look: Look) {
+    let mut titles = titles_with_a_note();
+    titles.extend(titles_with_text_after_a_note());
+    every_title_holds(look, Counted::Silently, &titles);
+}
+
+in_every_look! {
+    a_note_keeps_its_place_in_a_heading_without_a_number:
+    a_note_keeps_its_place_in_a_heading_without_a_number_in_the_article ARTICLE,
+    a_note_keeps_its_place_in_a_heading_without_a_number_in_the_press_release PRESS_RELEASE,
+}
+
+/// Phase 25's gate (4), a line break. Both lines start at the edge.
+fn a_line_break_in_a_heading_without_a_number_leaves_both_lines_at_the_edge(look: Look) {
+    every_title_holds(look, Counted::Silently, &titles_with_a_line_break());
+}
+
+in_every_look! {
+    a_line_break_in_a_heading_without_a_number_leaves_both_lines_at_the_edge:
+    a_line_break_in_a_heading_without_a_number_leaves_both_lines_at_the_edge_in_the_article ARTICLE,
+    a_line_break_in_a_heading_without_a_number_leaves_both_lines_at_the_edge_in_the_press_release
+    PRESS_RELEASE,
+}
+
+/// Phase 25's gate (4), the `##` ones once more under `headings: 1`, where the `#` before
+/// them has a number and they have none.
+fn a_line_break_past_the_depth_leaves_both_lines_at_the_edge(look: Look) {
+    let mut titles = titles_with_a_line_break();
+    titles.retain(|title| title.level == 2);
+    assert_eq!(titles.len(), 21, "the headings of the second level");
+    every_title_holds(look, Counted::One, &titles);
+}
+
+in_every_look! {
+    a_line_break_past_the_depth_leaves_both_lines_at_the_edge:
+    a_line_break_past_the_depth_leaves_both_lines_at_the_edge_in_the_article ARTICLE,
+    a_line_break_past_the_depth_leaves_both_lines_at_the_edge_in_the_press_release PRESS_RELEASE,
+}
+
+/// Phase 25's gate (4), the places of the two lines: on the baselines they have with a
+/// number, and the second where a long title's second line begins.
+#[test]
+fn a_heading_of_two_lines_without_a_number_stands_at_the_same_heights() {
+    for (look, one, two) in [(ARTICLE, 79.90, 98.03), (PRESS_RELEASE, 92.78, 110.12)] {
+        for keys in [SILENT, ONE_DEEP] {
+            two_lines_stand_at_their_values(look, one, two, keys);
+        }
+    }
 }
