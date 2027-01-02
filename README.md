@@ -745,7 +745,8 @@ A claim that needs a source[^src], and the same source again[^SRC].
 The definition may sit anywhere in the file, above or below the reference. A label is
 matched without regard to case, so `[^SRC]` and `[^src]` are one note, and the numbers
 are Typst's: they run in the order the notes appear on the page, and a note cited twice
-carries one number.
+carries one number. A note may stand in a heading too. The contents page and the line at the
+top of a page leave its number out.
 
 Four shapes are errors. A definition that no reference cites would reach no page. A
 second definition for one label would lose a body. A reference inside a definition would

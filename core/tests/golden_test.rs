@@ -2624,20 +2624,18 @@ fn a_document_with_no_headings_has_no_anchors() {
     assert!(rendered.pdf.starts_with(b"%PDF"), "the output is not a PDF");
 }
 
-/// The counts can disagree over real markdown, and the guard then answers
-/// nothing rather than guessing.
+/// A heading inside a note costs the document no anchor, and has none of its own.
 ///
-/// A heading inside a footnote definition is walked by
-/// `core/src/emit.rs:collect_definitions` into a `Walk` that is discarded, and
-/// its content is spliced in at the *reference* — so the compiled document holds
-/// a heading the document walk never counted, and pairing by ordinal from there
-/// on would name the wrong line for every heading after it.
+/// It is walked by `core/src/emit.rs:collect_definitions` into a `Walk` that is
+/// discarded, and its content is spliced in at the *reference* — so the compiled
+/// document holds a heading the document walk never counted.
+/// `core/src/lib.rs:headings_in_notes` leaves it out before the two are paired.
+/// Until `mpdf-001` Phase 24 the counts differed here and no anchor was left.
 #[test]
-fn a_heading_inside_a_footnote_definition_withdraws_the_anchors() {
+fn a_heading_inside_a_footnote_definition_keeps_the_anchors() {
     let md = "---\ntitle: T\n---\n\n# One\n\nA claim.[^1]\n\n[^1]: # A heading in a note\n";
 
-    // The mismatch is real: the walk sees one heading and the document typesets
-    // two.
+    // The document still typesets two headings where the walk sees one.
     let typst = md_to_typst(md, &[]).unwrap();
     assert!(
         typst.contains("#footnote[= A heading in a note]"),
@@ -2645,11 +2643,12 @@ fn a_heading_inside_a_footnote_definition_withdraws_the_anchors() {
     );
 
     let rendered = md_to_pdf_with_anchors(md, &[]).unwrap();
-    assert!(
-        rendered.anchors.is_empty(),
-        "the guard let a mismatched pairing through: {:?}",
-        rendered.anchors
-    );
+    let found: Vec<(usize, usize)> = rendered
+        .anchors
+        .iter()
+        .map(|anchor| (anchor.location.line, anchor.page))
+        .collect();
+    assert_eq!(found, [(5, 1)], "the line and the page of `# One` alone");
     assert!(rendered.pdf.starts_with(b"%PDF"), "the output is not a PDF");
 }
 

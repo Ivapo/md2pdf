@@ -38,7 +38,9 @@ use typst::diag::{FileError, FileResult, SourceDiagnostic, Warned};
 use typst::foundations::{Bytes, Datetime, Duration, NativeElement};
 use typst::introspection::Introspector;
 use typst::model::HeadingElem;
-use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
+use typst::syntax::{
+    FileId, RootedPath, Source, Span, SyntaxKind, SyntaxNode, VirtualPath, VirtualRoot, ast,
+};
 use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 use typst_pdf::PdfOptions;
@@ -293,7 +295,8 @@ pub struct SectionRef {
 /// `location` is the markdown heading's own file and 1-based line; `page` is the
 /// 1-based page of the compiled one. The Nth heading in the markdown is the Nth
 /// heading in the document, which is what makes this pairing possible without a
-/// source map and without the emitter writing an anchor of its own.
+/// source map and without the emitter writing an anchor of its own. A heading inside
+/// a footnote is counted on neither side, and has no anchor.
 ///
 /// **It is deliberately not `Copy`.** A location owns a `String`, and the two
 /// consumers never wanted a copy: `app/src/document.rs` takes the vector by
@@ -308,8 +311,8 @@ pub struct Anchor {
 #[derive(Debug, Clone)]
 pub struct Rendered {
     pub pdf: Vec<u8>,
-    /// One entry per heading, in document order. **Empty when the two counts
-    /// disagreed**, which [`anchors_from`] explains.
+    /// One entry per heading outside a footnote, in document order. **Empty when
+    /// the two counts disagreed**, which [`anchors_from`] explains.
     pub anchors: Vec<Anchor>,
 }
 
@@ -511,11 +514,14 @@ fn render(md: &str, sources: &sections::Sources, assets: &[Asset]) -> Result<Ren
 
     // The headings the document actually typeset, in document order. No bundled
     // look emits one of its own — each sets its title with `text`, not with a
-    // heading — so every element here came from the walk's own markup.
+    // heading — so every element here came from the walk's own markup. One inside a note
+    // is left out: the walk counts none there.
+    let in_notes = headings_in_notes(world.main.root());
     let introspector = document.introspector();
     let pages: Vec<usize> = introspector
         .query(&HeadingElem::ELEM.select())
         .iter()
+        .filter(|heading| !in_notes.contains(&heading.span()))
         .filter_map(|heading| heading.location())
         .filter_map(|location| introspector.position(location))
         .map(|position| position.page.get())
@@ -527,13 +533,40 @@ fn render(md: &str, sources: &sections::Sources, assets: &[Asset]) -> Result<Ren
     })
 }
 
+/// Every heading of the generated source that stands inside a note's text, which is
+/// inside a call of `footnote`, however deep.
+///
+/// The walk counts no heading there, and how often Typst sets one is not known here: a
+/// note in a table's head is set again on each page, and one in a float may not be set.
+/// So they are told by where they stand and never counted.
+///
+/// **One pass over the tree, and not a lookup for each heading.** `Source::find` starts
+/// at the top of the document every time. At 300 headings that was a sixth of what a
+/// second compile of the document takes, and it grows with the square.
+fn headings_in_notes(root: &SyntaxNode) -> HashSet<Span> {
+    fn walk(node: &SyntaxNode, in_note: bool, found: &mut HashSet<Span>) {
+        if in_note && node.kind() == SyntaxKind::Heading {
+            found.insert(node.span());
+        }
+        let is_note = node.cast::<ast::FuncCall>().is_some_and(
+            |call| matches!(call.callee(), ast::Expr::Ident(name) if name.as_str() == "footnote"),
+        );
+        for child in node.children() {
+            walk(child, in_note || is_note, found);
+        }
+    }
+
+    let mut found = HashSet::new();
+    walk(root, false, &mut found);
+    found
+}
+
 /// Pair each walked heading line with the page its typeset form landed on.
 ///
 /// **Unequal counts return nothing**, and a pane fed no anchors behaves exactly
-/// as it did before they existed. The counts can genuinely differ: a heading
-/// inside a footnote definition is walked into a `Walk` that is discarded and
-/// its content is spliced in at the *reference*, so it typesets a heading the
-/// document walk never counted — and its line would name the wrong place.
+/// as it did before they existed. No document is known to reach that. A heading
+/// inside a footnote definition is the one the walk does not count, and [`render`]
+/// has left its compiled form out of `pages` by [`headings_in_notes`].
 ///
 /// Two things this guard is not. It catches one extra or one missing, **not one
 /// of each**. And what it guards is a mis-scroll rather than a wrong document —
@@ -1095,11 +1128,11 @@ mod tests {
 
     /// The zip pairs by ordinal, and refuses to when the counts disagree.
     ///
-    /// It is its own function so this case needs no document at all: the
-    /// mismatch it guards is reachable from markdown, and
-    /// `golden_test.rs:a_heading_inside_a_footnote_definition_withdraws_the_anchors`
-    /// reaches it — but a guard tested only through a document is a guard whose
-    /// boundary nothing pins.
+    /// It is its own function so this case needs no document at all, and since
+    /// `mpdf-001` Phase 24 none is known that could stand here: a heading in a note
+    /// was the one that did, and
+    /// `golden_test.rs:a_heading_inside_a_footnote_definition_keeps_the_anchors`
+    /// holds that it is left out before the two are paired.
     #[test]
     fn the_zip_pairs_by_ordinal_and_withdraws_on_a_mismatch() {
         assert_eq!(

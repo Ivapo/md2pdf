@@ -4,7 +4,7 @@
 //! look: that text straight after a call reads as the author wrote it.
 //!
 //! **Here and not in `tests/`** because the public API returns only bytes. The
-//! exit gates of `mpdf-001` Phases 19 to 23 are written against this file, and each
+//! exit gates of `mpdf-001` Phases 19 to 24 are written against this file, and each
 //! test names the case it is: Phase 19's, where it names no phase.
 
 use super::*;
@@ -47,7 +47,16 @@ fn each_page<T>(md: &str, assets: &[Asset], read: impl Fn(&Frame) -> T) -> Vec<T
     let (joined, sources) = sections::assemble(md, assets).unwrap();
     let emitted = emit::emit(&joined, &sources).unwrap();
     let assets = collect(&emitted, assets).unwrap();
-    let world = TypstWorld::new(emitted.source, assets).unwrap();
+    compiled(emitted.source, assets, read)
+}
+
+/// Compiles Typst source and reads each of its pages.
+fn compiled<T>(
+    source: String,
+    assets: HashMap<FileId, Bytes>,
+    read: impl Fn(&Frame) -> T,
+) -> Vec<T> {
+    let world = TypstWorld::new(source, assets).unwrap();
     let Warned { output, .. } = typst::compile(&world);
     let document = output.unwrap_or_else(|diags| panic!("{}", join(&diags)));
     typst_pdf::pdf(&document, &PdfOptions::default()).unwrap();
@@ -60,30 +69,33 @@ fn each_page<T>(md: &str, assets: &[Asset], read: impl Fn(&Frame) -> T) -> Vec<T
 
 /// Every page as its runs of text, top to bottom and left to right.
 fn runs(md: &str, assets: &[Asset]) -> Vec<Vec<Line>> {
-    each_page(md, assets, |frame| {
-        let mut found = Vec::new();
-        collect_runs(frame, Point::new(Abs::zero(), Abs::zero()), &mut found);
-        found.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
-        found
-    })
+    each_page(md, assets, frame_runs)
+}
+
+/// One page as its runs of text.
+fn frame_runs(frame: &Frame) -> Vec<Line> {
+    let mut found = Vec::new();
+    collect_runs(frame, Point::new(Abs::zero(), Abs::zero()), &mut found);
+    found.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
+    found
 }
 
 /// Every page as its lines: the runs on one baseline, joined. A line has the size
 /// of its first run.
 fn pages(md: &str, assets: &[Asset]) -> Vec<Vec<Line>> {
-    runs(md, assets)
-        .into_iter()
-        .map(|page| {
-            let mut lines: Vec<Line> = Vec::new();
-            for run in page {
-                match lines.last_mut() {
-                    Some(line) if (line.y - run.y).abs() < 0.5 => line.text.push_str(&run.text),
-                    _ => lines.push(run),
-                }
-            }
-            lines
-        })
-        .collect()
+    runs(md, assets).into_iter().map(lines_of).collect()
+}
+
+/// The lines these runs make.
+fn lines_of(page: Vec<Line>) -> Vec<Line> {
+    let mut lines: Vec<Line> = Vec::new();
+    for run in page {
+        match lines.last_mut() {
+            Some(line) if (line.y - run.y).abs() < 0.5 => line.text.push_str(&run.text),
+            _ => lines.push(run),
+        }
+    }
+    lines
 }
 
 /// What stands in the top margin.
@@ -630,38 +642,43 @@ fn collect_marks(frame: &Frame, at: Point, out: &mut Vec<Mark>) {
 
 /// Every page as its marks, in the order its frames hold them.
 fn drawn(md: &str, assets: &[Asset]) -> Vec<Vec<Mark>> {
-    each_page(md, assets, |frame| {
-        let mut found = Vec::new();
-        collect_marks(frame, Point::new(Abs::zero(), Abs::zero()), &mut found);
-        found
-    })
+    each_page(md, assets, frame_marks)
+}
+
+/// One page as its marks.
+fn frame_marks(frame: &Frame) -> Vec<Mark> {
+    let mut found = Vec::new();
+    collect_marks(frame, Point::new(Abs::zero(), Abs::zero()), &mut found);
+    found
 }
 
 /// Every page as its marks, top to bottom and left to right. Runs that touch on one
 /// baseline in one style are one mark, so a name and its superscript are not two.
 fn marks(md: &str, assets: &[Asset]) -> Vec<Vec<Mark>> {
-    let pages = drawn(md, assets).into_iter().map(|mut found| {
-        found.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.left.total_cmp(&b.left)));
-        let mut joined: Vec<Mark> = Vec::new();
-        for mark in found {
-            match (joined.last_mut(), &mark.words) {
-                (Some(last), Some(more))
-                    if last.words.is_some()
-                        && (last.y - mark.y).abs() < 0.01
-                        && (last.right - mark.left).abs() < 0.01
-                        && (last.size - mark.size).abs() < 0.01
-                        && (last.bold, last.italic) == (mark.bold, mark.italic)
-                        && last.colour == mark.colour =>
-                {
-                    last.words.as_mut().unwrap().push_str(more);
-                    last.right = mark.right;
-                }
-                _ => joined.push(mark),
+    drawn(md, assets).into_iter().map(joined).collect()
+}
+
+/// The marks of one page in that order, and what touches as one.
+fn joined(mut found: Vec<Mark>) -> Vec<Mark> {
+    found.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.left.total_cmp(&b.left)));
+    let mut joined: Vec<Mark> = Vec::new();
+    for mark in found {
+        match (joined.last_mut(), &mark.words) {
+            (Some(last), Some(more))
+                if last.words.is_some()
+                    && (last.y - mark.y).abs() < 0.01
+                    && (last.right - mark.left).abs() < 0.01
+                    && (last.size - mark.size).abs() < 0.01
+                    && (last.bold, last.italic) == (mark.bold, mark.italic)
+                    && last.colour == mark.colour =>
+            {
+                last.words.as_mut().unwrap().push_str(more);
+                last.right = mark.right;
             }
+            _ => joined.push(mark),
         }
-        joined
-    });
-    pages.collect()
+    }
+    joined
 }
 
 /// Where a mark stands across the page, between the edges of the text.
@@ -2757,4 +2774,905 @@ fn title_places(md: &str, look: &str, in_chapters: bool) -> [Vec<String>; 3] {
         listed.iter().map(|line| plain(&line.title)).collect(),
         head(&pages[2]).into_iter().map(plain).collect(),
     ]
+}
+
+// ---- Phase 24, a note or a line break inside a heading ----
+
+/// One test for each look, so that they run side by side.
+macro_rules! in_every_look {
+    ($held:ident: $($name:ident $look:ident,)*) => {$(
+        #[test]
+        fn $name() {
+            $held($look);
+        }
+    )*};
+}
+
+/// What fills the pages of these documents, a page with two of it or fewer: images, which
+/// cost a compile next to nothing where text enough for a page does.
+const FILLING: &str = "![x](tall.svg)\n\n![x](tall.svg)";
+
+/// The images these documents name: one as high as a page or a column has room for, one
+/// of which three or four do, and a small square.
+fn tall() -> Vec<Asset> {
+    let drawing = |name: &str, height: usize| {
+        Asset {
+        path: name.into(),
+        bytes: format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="{height}"><rect width="80" height="{height}"/></svg>"#
+        )
+        .into_bytes(),
+    }
+    };
+    vec![
+        drawing("tall.svg", 740),
+        drawing("row.svg", 240),
+        drawing("a.svg", 20),
+    ]
+}
+
+/// A document under one look that numbers two levels of headings and, in chapters, has a
+/// contents page.
+fn numbered(look: Look, columns: u8, text: &str) -> String {
+    let contents = if in_chapters(look) {
+        "contents: 3\n"
+    } else {
+        ""
+    };
+    format!(
+        "---\ntemplate: {}\ncolumns: {columns}\nheadings: 2\n{contents}---\n\n{text}\n",
+        look.0
+    )
+}
+
+/// The words without the spaces around them, and with no space that does not break.
+fn plain(text: &str) -> String {
+    text.replace('\u{a0}', " ").trim().to_string()
+}
+
+/// What a document of one title says, each place by itself: the lines of the heading, the
+/// lines of the contents page, and the head of the page after the one the heading stands
+/// on. Then every line that says a note or cites one in the text.
+struct Said {
+    heading: Vec<String>,
+    contents: Vec<String>,
+    top: Vec<String>,
+    notes: Vec<String>,
+}
+
+fn said(md: &str, look: Look) -> Said {
+    let chapters = in_chapters(look);
+    // One compile for the lines and the marks of every page.
+    let read = |frame: &Frame| (lines_of(frame_runs(frame)), joined(frame_marks(frame)));
+    let (pages, marks): (Vec<_>, Vec<_>) = each_page(md, &tall(), read).into_iter().unzip();
+    let saying = |page: &[Line], top: f64, those: &[&str]| -> Vec<String> {
+        page.iter()
+            .filter(|line| line.y >= top && those.iter().any(|word| line.text.contains(word)))
+            .map(|line| plain(&line.text))
+            .collect()
+    };
+    // Nothing else in these documents says one of these words.
+    let title = ["One", "two", "three", "Title", "second", "third"];
+    let notes = pages
+        .iter()
+        .flat_map(|page| saying(page, 0.0, &["Note.", "Other.", "Text"]))
+        .collect();
+    // Under the first note of a page stand the other notes and the page's number.
+    for page in &pages {
+        let under = page
+            .iter()
+            .skip_while(|line| !line.text.contains("Note."))
+            .filter(|line| !line.text.contains("Note.") && !line.text.contains("Other."));
+        for line in under {
+            assert!(line.text.trim().parse::<usize>().is_ok(), "{line:?}");
+        }
+    }
+    if !chapters {
+        return Said {
+            heading: saying(&pages[0], 0.0, &title),
+            contents: vec![],
+            top: vec![],
+            notes,
+        };
+    }
+    let listed = entries(&marks[0]);
+    Said {
+        heading: saying(&pages[1], TOP, &title),
+        contents: listed.iter().map(|line| plain(&line.title)).collect(),
+        top: head(&pages[2]).into_iter().map(plain).collect(),
+        notes,
+    }
+}
+
+/// One heading under test.
+struct Titled {
+    /// What the author writes, and the words of the heading in Typst.
+    md: String,
+    typst: String,
+    level: usize,
+    /// The lines it prints, and the one line of the two other places.
+    lines: Vec<String>,
+    once: String,
+    /// What stands at the foot and in the text.
+    notes: Vec<&'static str>,
+    /// What the line begins with inside a list or a quote, where a `#` opens no chapter
+    /// and has its number before it in every look.
+    held: Option<&'static str>,
+}
+
+/// The source and all three places, each asked for by itself.
+fn check_title(look: Look, title: &Titled, wrong: &mut Vec<String>) {
+    let (name, chapters) = (look.0, in_chapters(look));
+    let first = if title.level == 2 { "# First\n\n" } else { "" };
+    let mut text = format!("{first}{}", title.md);
+    for (cited, note) in [("[^n]", "[^n]: Note."), ("[^m]", "[^m]: Other.")] {
+        if title.md.contains(cited) {
+            text.push_str(&format!("\n\n{note}"));
+        }
+    }
+    if chapters {
+        // The words keep the heading on its page, which an image this high would take to
+        // the next one with it.
+        text.push_str(&format!("\n\nBody.\n\n{FILLING}"));
+    }
+    let md = numbered(look, 1, &text);
+    let what = format!("{name}, {:?}", title.md);
+
+    let (source, marks) = (source(&md), "=".repeat(title.level));
+    if !source.contains(&format!("{marks} {}\n", title.typst)) {
+        wrong.push(format!("{what}: the source: {source}"));
+    }
+
+    let Ok(said) = std::panic::catch_unwind(|| said(&md, look)) else {
+        wrong.push(format!("{what}: no PDF"));
+        return;
+    };
+    let number = match (title.held, title.level, chapters) {
+        (Some(mark), _, _) => mark,
+        (_, 2, _) => "1.1",
+        (_, _, true) => "",
+        (_, _, false) => "1",
+    };
+    let mut lines = title.lines.clone();
+    lines[0].insert_str(0, number);
+    if said.heading != lines {
+        wrong.push(format!(
+            "{what}: the heading: {:?}, not {lines:?}",
+            said.heading
+        ));
+    }
+    if said.notes != title.notes {
+        wrong.push(format!("{what}: the notes: {:?}", said.notes));
+    }
+    if !chapters {
+        return;
+    }
+    let listed = match title.level {
+        1 => vec![title.once.clone()],
+        _ => vec!["First".to_string(), title.once.clone()],
+    };
+    if said.contents != listed {
+        wrong.push(format!("{what}: the contents page: {:?}", said.contents));
+    }
+    let top = match (title.held, title.level) {
+        (Some(_), _) => vec![],
+        (_, 1) => vec![chapter_head(name, "Chapter 1", &title.once)],
+        _ => vec![chapter_head(name, "Chapter 1", "First")],
+    };
+    if said.top != top {
+        wrong.push(format!("{what}: the top of a later page: {:?}", said.top));
+    }
+}
+
+/// Phase 24's gate (1). A note keeps its place in a heading that stays one line, a note
+/// cited twice has one number, and its text stands once, at the foot.
+fn a_note_keeps_its_place_in_a_heading(look: Look) {
+    const NOTE: &str = "#footnote[Note.]<fn-1>";
+    const AGAIN: &str = "#footnote(<fn-1>)";
+    // The number the author typed, and the heading after it; that in Typst, with `@` for
+    // the first citation, `%` for one more of the same note and `+` for another's first;
+    // the text under it; what the heading prints, where a note's number is a digit on the
+    // line; and what the two other places do.
+    let shapes = [
+        ("", "One[^n] two", "One@ two", "", "One1 two", "One two"),
+        ("", "[^n]One two", "@One two", "", "1One two", "One two"),
+        ("", "One[^n][^m]", "One@+", "", "One12", "One"),
+        ("", "One[^n]", "One@", "Text[^n].", "One1", "One"),
+        (
+            "",
+            "One[^n] two[^n] three",
+            "One@ two% three",
+            "",
+            "One1 two1 three",
+            "One two three",
+        ),
+        ("1. ", "One[^n] two", "One@ two", "", "One1 two", "One two"),
+        ("2026. ", "One[^n]", "One@", "Text[^n].", "One1", "One"),
+    ];
+    let typst = |words: &str| {
+        words
+            .replace('@', NOTE)
+            .replace('%', AGAIN)
+            .replace('+', "#footnote[Other.]<fn-2>")
+    };
+    let mut wrong = Vec::new();
+    for (number, words, shape, text, printed, once) in shapes {
+        let mut notes = vec!["1Note."];
+        if words.contains("[^m]") {
+            notes.push("2Other.");
+        }
+        if !text.is_empty() {
+            notes.insert(0, "Text1.");
+        }
+        let escaped = number.replace('.', r"\.");
+        // Plain, all of it bold but the number, and its first and last word as code.
+        let code = |words: &str, left: &str, right: &str| {
+            words
+                .replace("One", &format!("{left}One{right}"))
+                .replace("two", &format!("{left}two{right}"))
+        };
+        for (md, set) in [
+            (words.to_string(), typst(shape)),
+            (format!("**{words}**"), format!("#strong[{}]", typst(shape))),
+            (code(words, "`", "`"), code(&typst(shape), "#raw(\"", "\")")),
+        ] {
+            let title = |lead: &str, rest: &str, held| Titled {
+                md: format!("{lead}# {number}{md}\n{rest}{text}"),
+                typst: format!("#[{escaped}{set}]"),
+                level: 1,
+                lines: vec![format!("{number}{printed}")],
+                once: format!("{number}{once}"),
+                notes: notes.clone(),
+                held,
+            };
+            check_title(look, &title("", "\n", None), &mut wrong);
+            check_title(look, &title("- ", "\n  ", Some("•1")), &mut wrong);
+            check_title(look, &title("> ", ">\n> ", Some("1")), &mut wrong);
+        }
+    }
+    none_of(&wrong);
+}
+
+in_every_look! {
+    a_note_keeps_its_place_in_a_heading:
+    a_note_keeps_its_place_in_a_heading_in_the_article ARTICLE,
+    a_note_keeps_its_place_in_a_heading_in_the_press_release PRESS_RELEASE,
+    a_note_keeps_its_place_in_a_heading_in_the_book BOOK,
+    a_note_keeps_its_place_in_a_heading_in_the_novel NOVEL,
+    a_note_keeps_its_place_in_a_heading_in_the_thesis THESIS,
+}
+
+/// Phase 24's gate (1), the rest. Straight after a note in a heading the three characters
+/// Typst would read on into print as written. A first citation ends in its label, so only
+/// one more of the same note needs the `\`.
+fn text_after_a_note_in_a_heading_reads_as_written(look: Look) {
+    let mut wrong = Vec::new();
+    for (after, typst, read) in [
+        (r"\(two)", "(two)", "(two)"),
+        ("; two", "; two", "; two"),
+        (".md two", ".md two", ".md two"),
+    ] {
+        check_title(
+            look,
+            &Titled {
+                md: format!("# One[^n]{after}"),
+                typst: format!("#[One#footnote[Note.]<fn-1>{typst}]"),
+                level: 1,
+                lines: vec![format!("One1{read}")],
+                once: format!("One{read}"),
+                notes: vec!["1Note."],
+                held: None,
+            },
+            &mut wrong,
+        );
+        check_title(
+            look,
+            &Titled {
+                md: format!("# One[^n] three[^n]{after}"),
+                typst: format!(r"#[One#footnote[Note.]<fn-1> three#footnote(<fn-1>)\{typst}]"),
+                level: 1,
+                lines: vec![format!("One1 three1{read}")],
+                once: format!("One three{read}"),
+                notes: vec!["1Note."],
+                held: None,
+            },
+            &mut wrong,
+        );
+    }
+    none_of(&wrong);
+}
+
+in_every_look! {
+    text_after_a_note_in_a_heading_reads_as_written:
+    text_after_a_note_in_a_heading_reads_as_written_in_the_article ARTICLE,
+    text_after_a_note_in_a_heading_reads_as_written_in_the_press_release PRESS_RELEASE,
+    text_after_a_note_in_a_heading_reads_as_written_in_the_book BOOK,
+    text_after_a_note_in_a_heading_reads_as_written_in_the_novel NOVEL,
+    text_after_a_note_in_a_heading_reads_as_written_in_the_thesis THESIS,
+}
+
+/// Phase 24's gate (2). A plain break is a space and a hard one begins a second line, and
+/// on the contents page and at the top of a later page both are a space.
+fn a_line_break_in_a_heading_is_a_space_or_a_second_line(look: Look) {
+    let image = r#"#box(image("a.svg", alt: "x"))"#;
+    // What the author writes and the Typst it becomes, with `@` for the break; the words
+    // before it and after it as they print; and the one line of the two other places.
+    let shapes = [
+        (
+            "Title@second line",
+            "Title@second line",
+            "Title",
+            "second line",
+            "",
+        ),
+        (
+            "Title[^n]@second[^m] line",
+            "Title#footnote[Note.]<fn-1>@second#footnote[Other.]<fn-2> line",
+            "Title1",
+            "second2 line",
+            "Title second line",
+        ),
+        (
+            "Title@12. second",
+            r"Title@12\. second",
+            "Title",
+            "12. second",
+            "",
+        ),
+        (
+            "Title@(second) line",
+            "Title@(second) line",
+            "Title",
+            "(second) line",
+            "",
+        ),
+        (
+            r"2026\. Title@second line",
+            r"2026\. Title@second line",
+            "2026. Title",
+            "second line",
+            "",
+        ),
+        (
+            "Title ![x](a.svg)@second line",
+            &format!("Title {image}@second line"),
+            "Title",
+            "second line",
+            "Title  second line",
+        ),
+        (
+            "**Title@second** line",
+            "#strong[Title@second] line",
+            "Title",
+            "second line",
+            "",
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (md, typst, before, after, once) in shapes {
+        let once = match once {
+            "" => format!("{before} {after}"),
+            once => once.to_string(),
+        };
+        let notes = if md.contains("[^n]") {
+            vec!["1Note.", "2Other."]
+        } else {
+            vec![]
+        };
+        for (level, under) in [(1, "==="), (2, "---")] {
+            for (typed, set, hard) in [
+                ("\n", "\n", false),
+                ("\\\n", "\\\n", true),
+                ("  \n", "\\\n", true),
+            ] {
+                let lines = if hard {
+                    vec![before.to_string(), after.to_string()]
+                } else if md.contains("![") {
+                    // The space on each side of the image, which has no words.
+                    vec![once.clone()]
+                } else {
+                    vec![format!("{before} {after}")]
+                };
+                let title = Titled {
+                    md: format!("{}\n{under}", md.replace('@', typed)),
+                    typst: format!("#[{}]", typst.replace('@', set)),
+                    level,
+                    lines,
+                    once: once.clone(),
+                    notes: notes.clone(),
+                    held: None,
+                };
+                check_title(look, &title, &mut wrong);
+            }
+        }
+    }
+    for (md, typst, lines) in [
+        (
+            "Title\nsecond\\\nthird\n===",
+            "#[Title\nsecond\\\nthird]",
+            vec!["Title second", "third"],
+        ),
+        (
+            "Title\\\nsecond\\\nthird\n===",
+            "#[Title\\\nsecond\\\nthird]",
+            vec!["Title", "second", "third"],
+        ),
+    ] {
+        let title = Titled {
+            md: md.to_string(),
+            typst: typst.to_string(),
+            level: 1,
+            lines: lines.into_iter().map(String::from).collect(),
+            once: "Title second third".to_string(),
+            notes: vec![],
+            held: None,
+        };
+        check_title(look, &title, &mut wrong);
+    }
+    none_of(&wrong);
+}
+
+in_every_look! {
+    a_line_break_in_a_heading_is_a_space_or_a_second_line:
+    a_line_break_in_a_heading_is_a_space_or_a_second_line_in_the_article ARTICLE,
+    a_line_break_in_a_heading_is_a_space_or_a_second_line_in_the_press_release PRESS_RELEASE,
+    a_line_break_in_a_heading_is_a_space_or_a_second_line_in_the_book BOOK,
+    a_line_break_in_a_heading_is_a_space_or_a_second_line_in_the_novel NOVEL,
+    a_line_break_in_a_heading_is_a_space_or_a_second_line_in_the_thesis THESIS,
+}
+
+/// Phase 24's gate (2), the places. The two lines stand on the baselines of the phase's
+/// third prediction, and the second begins where a long title's second line does: under
+/// the first word, or in a document in chapters as its look sets a chapter's title, and a
+/// deeper heading's at the edge of the text.
+#[test]
+fn a_heading_of_two_lines_stands_at_its_values() {
+    let long = "words that run on ".repeat(8);
+    for (look, one, two) in [
+        (ARTICLE, 79.90, 98.03),
+        (PRESS_RELEASE, 92.78, 110.12),
+        (BOOK, 137.12, 164.29),
+        (NOVEL, 219.18, 246.88),
+        (THESIS, 189.95, 218.17),
+    ] {
+        let name = look.0;
+        let keys = format!("---\ntemplate: {name}\nheadings: 2\n---\n\n");
+        for (level, under) in [("#", "==="), ("##", "---")] {
+            let what = format!("{name}, {level}");
+            let broken = marks(
+                &format!("{keys}Title\\\nsecond line\n{under}\n\nBody.\n"),
+                &[],
+            );
+            let first = &broken[0][at(&broken[0], "Title", &what)];
+            let second = &broken[0][at(&broken[0], "second line", &what)];
+            if level == "#" {
+                assert!(
+                    (first.y - one).abs() < 0.01 && (second.y - two).abs() < 0.01,
+                    "{what}: {} and {}",
+                    first.y,
+                    second.y
+                );
+            }
+
+            let wrapped = marks(&format!("{keys}{level} {long}\n\nBody.\n"), &[]);
+            let mut lines = wrapped[0]
+                .iter()
+                .filter(|mark| words(mark).contains("words that run"));
+            let (_, under) = (lines.next().unwrap(), lines.next().unwrap());
+            let edge: fn(&Mark) -> f64 = match (name, level) {
+                ("novel", "#") => |mark| (mark.left + mark.right) / 2.0,
+                ("thesis", "#") => |mark| mark.right,
+                _ => |mark| mark.left,
+            };
+            assert!(
+                agree(edge(second), edge(under)),
+                "{what}: {second:#?} and a long title's {under:#?}"
+            );
+            if !in_chapters(look) {
+                assert!(agree(second.left, first.left), "{what}: {second:#?}");
+            } else if level == "##" {
+                assert!(near(second.left, LEFT), "{what}: {second:#?}");
+            }
+        }
+    }
+}
+
+/// The five constructs a caption stands under, with `@` for the caption's line, and the
+/// name each of them can have.
+const CAPTIONED: [(&str, &str, &str); 5] = [
+    ("![x](a.svg)\n\n: @", "fig:x", "Figure"),
+    ("| a | b |\n|---|---|\n| c | d |\n\n: @", "tbl:x", "Table"),
+    ("```\ncode\n```\n\n: @", "lst:x", "Listing"),
+    (
+        "```mermaid\nflowchart TB\n  A --> B\n```\n\n: @",
+        "fig:x",
+        "Figure",
+    ),
+    (
+        ":::\n\n![x](a.svg)\n\n![x](a.svg)\n\n: @\n\n:::",
+        "fig:x",
+        "Figure",
+    ),
+];
+
+/// One caption under every construct and in every look: its words in Typst, and what the
+/// caption and a reference to it print.
+fn check_caption(caption: &str, typst: &str, read: &str, wrong: &mut Vec<String>) {
+    for (shape, name, kind) in CAPTIONED {
+        let caption = caption.replace("NAME", &format!("{{#{name}}}"));
+        for look in EVERY_LOOK {
+            let what = format!("{}, {caption:?} on {shape:?}", look.0);
+            let document = shape.replace('@', &caption);
+            let md = format!(
+                "---\ntemplate: {}\n---\n\n{document}\n\nSee [](#{name}) too.\n",
+                look.0
+            );
+            let source = source(&md);
+            if !source.contains(&format!("caption: [{typst}]")) {
+                wrong.push(format!("{what}: the source: {source}"));
+            }
+            let line = line_saying(&md, "caption");
+            if !(line.starts_with(&format!("{kind} 1")) && line.ends_with(read)) {
+                wrong.push(format!("{what}: the caption: {line}"));
+            }
+            let line = line_saying(&md, "See");
+            if line != format!("See {kind} 1 too.") {
+                wrong.push(format!("{what}: the reference: {line}"));
+            }
+        }
+    }
+}
+
+/// Phase 24's gate (3). A hard break with nothing after it but the caption's name is
+/// dropped, and so is each of two in a row. The last takes only the break: the `\` before
+/// it is the author's own.
+#[test]
+fn a_break_before_a_captions_name_is_dropped() {
+    let mut wrong = Vec::new();
+    for caption in [
+        "A caption\\\nNAME",
+        "A caption  \nNAME",
+        "A caption\\\n\\\nNAME",
+        "A caption  \n\\\nNAME",
+    ] {
+        check_caption(caption, "A caption", " A caption", &mut wrong);
+    }
+    check_caption(
+        "A caption\\\\\\\nNAME",
+        r"A caption\\",
+        r" A caption\",
+        &mut wrong,
+    );
+    none_of(&wrong);
+}
+
+/// Phase 24's gate (3), the author's own `\`. It is typed as two and prints one, with the
+/// name on its line and on the next. This was right before the phase, and it is here for
+/// a rule that drops a `\` too many.
+#[test]
+fn a_backslash_the_author_typed_before_a_captions_name_prints() {
+    let mut wrong = Vec::new();
+    for caption in [r"A caption\\ NAME", "A caption\\\\\nNAME"] {
+        check_caption(caption, r"A caption\\", r" A caption\", &mut wrong);
+    }
+    none_of(&wrong);
+}
+
+/// Phase 24's gate (4). A `#` in a note costs the document no anchor and has none: each
+/// one names a heading of the text and the page that heading stands on.
+///
+/// Each heading of the text stands on a page of its own, so an anchor paired with the page
+/// of the note's heading, or of another one, is a wrong one here.
+fn a_heading_in_a_note_costs_no_anchor(look: Look) {
+    let filling = [FILLING; 2].join("\n\n");
+    let rows = "| ![x](row.svg) | d |\n".repeat(24);
+    let assets = tall();
+    let after = format!("{filling}\n\n## Secondly\n\n{filling}\n\n# Thirdly\n\nEnd.");
+    let wide = "```mermaid\nerDiagram\n    MASTER ||--o{ SECTION : names\n    \
+                MASTER ||--o| BIBLIOGRAPHY : names\n    SECTION ||--o{ IMAGE : names\n```";
+    // Where the note is cited, and on how many pages its heading stands at the least. One
+    // in an abstract or under a diagram may be on none, which is Phase 26's.
+    let places = [
+        ("the text", format!("# Firstly\n\nClaim[^n].\n\n{after}"), 1),
+        ("a heading", format!("# Firstly[^n] so\n\n{after}"), 0),
+        (
+            "a heading's end and the text",
+            format!("# Firstly[^n]\n\nClaim[^n].\n\n{after}"),
+            0,
+        ),
+        (
+            "the text twice",
+            format!("# Firstly\n\nClaim[^n] and[^n].\n\n{after}"),
+            1,
+        ),
+        (
+            "a table's head",
+            format!("# Firstly\n\n| a[^n] | b |\n|---|---|\n{rows}\n{after}"),
+            4,
+        ),
+        (
+            "the abstract",
+            format!("::: abstract\n\nWords[^n].\n\n:::\n\n# Firstly\n\n{after}"),
+            0,
+        ),
+        (
+            "a wide diagram",
+            format!("# Firstly\n\n{wide}\n\n: Cap[^n].\n\n{after}"),
+            0,
+        ),
+    ];
+    let mut documents = Vec::new();
+    for (place, text, pages) in &places {
+        for note in ["# Inside", "- # Inside", "> # Inside"] {
+            let what = format!("{note:?} in {place}");
+            documents.push((what, format!("{text}\n\n[^n]: {note}"), *pages));
+        }
+    }
+    let over_a_page = format!("{}\n\n    # Inside\n\n    So.", long(1).repeat(16));
+    documents.push((
+        "a note of over a page".to_string(),
+        format!("{}\n\n[^n]: {over_a_page}", places[0].1),
+        1,
+    ));
+    documents.push((
+        "two of them".to_string(),
+        format!(
+            "# Firstly\n\nClaim[^n].\n\n{filling}\n\nClaim[^m].\n\n{after}\n\n\
+             [^n]: {over_a_page}\n\n[^m]: {over_a_page}"
+        ),
+        2,
+    ));
+    documents.push((
+        "a break in the note's heading".to_string(),
+        format!("{}\n\n[^n]: Inside\\\n    too\n    ===", places[0].1),
+        1,
+    ));
+
+    let mut wrong = Vec::new();
+    for columns in [1, 2] {
+        for (what, text, times) in &documents {
+            let what = format!("{} at {columns}, {what}", look.0);
+            let md = numbered(look, columns, text);
+            let pages = pages(&md, &assets);
+            // The pages whose text says this, without the contents page and the line at
+            // the top.
+            let on = |word: &str| -> Vec<usize> {
+                let top = if in_chapters(look) { TOP } else { 0.0 };
+                (0..pages.len())
+                    .filter(|&page| !in_chapters(look) || first(&pages[page]) != "Contents")
+                    .filter(|&page| {
+                        let mut lines = pages[page].iter();
+                        lines.any(|line| line.y >= top && line.text.contains(word))
+                    })
+                    .map(|page| page + 1)
+                    .collect()
+            };
+            let want: Vec<(usize, usize)> = ["Firstly", "Secondly", "Thirdly"]
+                .iter()
+                .map(|word| {
+                    let line = md.lines().position(|line| line.contains(word)).unwrap();
+                    (line + 1, on(word)[0])
+                })
+                .collect();
+            let inside = on("Inside");
+            assert!(inside.len() >= *times, "{what}: the note is on {inside:?}");
+            if text.contains("    # Inside\n\n    So.") {
+                let cited = on("Claim")[0];
+                assert!(inside[0] > cited, "{what}: a note of one page: {inside:?}");
+            }
+            assert!(
+                want[0].1 < want[1].1 && want[1].1 < want[2].1,
+                "{what}: two headings share a page: {want:?}"
+            );
+            let rendered = md_to_pdf_with_anchors(&md, &assets).unwrap();
+            let anchors: Vec<(usize, usize)> = rendered
+                .anchors
+                .iter()
+                .map(|anchor| (anchor.location.line, anchor.page))
+                .collect();
+            if anchors != want {
+                wrong.push(format!("{what}: {anchors:?}, not {want:?}"));
+            }
+
+            // In a document in chapters it stands in the note with the next number and is
+            // listed, and it opens no page.
+            if !in_chapters(look) || !what.ends_with("\"# Inside\" in the text") {
+                continue;
+            }
+            let marks = marks(&md, &assets);
+            let listed: Vec<(String, String, usize)> = entries(&marks[0])
+                .into_iter()
+                .map(|line| (line.number.unwrap().0, line.title, line.page.unwrap().0))
+                .collect();
+            let lines: Vec<(&str, &str, usize)> = listed
+                .iter()
+                .map(|(number, title, page)| (number.as_str(), title.as_str(), *page))
+                .collect();
+            let want = [
+                ("1", "Firstly", want[0].1),
+                ("2", "Inside", want[0].1),
+                ("2.1", "Secondly", want[1].1),
+                ("3", "Thirdly", want[2].1),
+            ];
+            if lines != want {
+                wrong.push(format!("{what}: the contents page: {lines:?}"));
+            }
+            let page = &marks[want[0].2 - 1];
+            let (claim, note) = (at(page, "Claim1.", &what), at(page, "Inside", &what));
+            if !(page[note].y > page[claim].y && near(page[note].size, 14.0)) {
+                wrong.push(format!("{what}: the note's heading: {:?}", page[note]));
+            }
+        }
+    }
+    none_of(&wrong);
+}
+
+in_every_look! {
+    a_heading_in_a_note_costs_no_anchor:
+    a_heading_in_a_note_costs_no_anchor_in_the_article ARTICLE,
+    a_heading_in_a_note_costs_no_anchor_in_the_press_release PRESS_RELEASE,
+    a_heading_in_a_note_costs_no_anchor_in_the_book BOOK,
+    a_heading_in_a_note_costs_no_anchor_in_the_novel NOVEL,
+    a_heading_in_a_note_costs_no_anchor_in_the_thesis THESIS,
+}
+
+/// What a document says to Typst, after the import and the look's own line.
+fn body(source: &str) -> &str {
+    source.split_once("\")\n\n").unwrap().1
+}
+
+/// Phase 24's gate (5). What was right before the phase is the same bytes after it. The
+/// Typst here is what the emitter wrote before, and this test passes on that emitter.
+///
+/// No page is read: the source is compared whole, and in all five looks.
+#[test]
+fn headings_notes_and_captions_that_were_right_keep_their_source() {
+    let note = "\n\n[^n]: Note.";
+    let picture = r#"#figure(image("a.svg", alt: "x"), caption: "#;
+    let mut wrong = Vec::new();
+    for (text, want) in [
+        (
+            format!("Text[^n].\n\n# One[^n] two{note}"),
+            "Text#footnote[Note.]<fn-1>.\n\n= One#footnote(<fn-1>) two".to_string(),
+        ),
+        ("# One two".into(), "= One two".into()),
+        ("# 1. One".into(), "= 1. One".into()),
+        (
+            "# 1. One **two** `three`".into(),
+            r#"= 1. One #strong[two] #raw("three")"#.into(),
+        ),
+        (r"# Title\".into(), r"= Title\\".into()),
+        ("# One [^no] two".into(), r"= One \[^no\] two".into()),
+        (
+            "![x](a.svg)\n\n: A caption\\\nmore {#fig:x}".into(),
+            format!("{picture}[A caption\\\nmore]) <fig:x>"),
+        ),
+        (
+            "![x](a.svg)\n\n: A caption\nmore {#fig:x}".into(),
+            format!("{picture}[A caption\nmore]) <fig:x>"),
+        ),
+        (
+            "![x](a.svg)\n\n: A caption\\".into(),
+            format!(r"{picture}[A caption\\])"),
+        ),
+        (
+            format!("![x](a.svg)\n\n: A caption[^n] more {{#fig:x}}{note}"),
+            format!("{picture}[A caption#footnote[Note.]<fn-1> more]) <fig:x>"),
+        ),
+        (
+            format!("| a | b |\n|---|---|\n| c | d |\n\n: A caption[^n]{note}"),
+            "#figure(table(\n  columns: 2,\n  table.header([a], [b]),\n  [c], [d],\n), \
+             caption: [A caption#footnote[Note.]<fn-1>])"
+                .into(),
+        ),
+        (
+            format!("| a[^n] | b |\n|---|---|\n| c | d[^n] |{note}"),
+            "#table(\n  columns: 2,\n  table.header([a#footnote[Note.]<fn-1>], [b]),\n  \
+             [c], [d#footnote(<fn-1>)],\n)"
+                .into(),
+        ),
+        (
+            format!("- a[^n]\n- b[^n] c{note}"),
+            "- a#footnote[Note.]<fn-1>\n- b#footnote(<fn-1>) c".into(),
+        ),
+        (
+            format!("1. a[^n]\n\n2. b{note}"),
+            "1. a#footnote[Note.]<fn-1>\n\n2. b".into(),
+        ),
+        (
+            format!("> a[^n] b{note}"),
+            "#quote(block: true)[\n  a#footnote[Note.]<fn-1> b\n]".into(),
+        ),
+        (
+            format!("One[^n] two[^n]; three\\\nfour\nfive{note}"),
+            "One#footnote[Note.]<fn-1> two#footnote(<fn-1>)\\; three\\\nfour\nfive".into(),
+        ),
+        (
+            "**One\\\ntwo** three\nfour".into(),
+            "#strong[One\\\ntwo] three\nfour".into(),
+        ),
+        ("One\n12. two".into(), "One\n12\\. two".into()),
+    ] {
+        for look in EVERY_LOOK {
+            let source = source(&format!("---\ntemplate: {}\n---\n\n{text}\n", look.0));
+            if body(&source) != format!("{want}\n") {
+                wrong.push(format!("{}, {text:?}: {}", look.0, body(&source)));
+            }
+        }
+    }
+    none_of(&wrong);
+}
+
+/// Phase 24's gate (5), the page alone. Three headings that were right gain the block in
+/// their source, and no mark on their page moves.
+///
+/// The page before the phase is compiled here too, from the source the emitter wrote
+/// then, which is the one of today without the block.
+#[test]
+fn a_heading_that_was_right_keeps_its_page() {
+    for (text, before) in [
+        (
+            "# One **two[^n] c** three\n\nBody.\n\n[^n]: Note.",
+            "= One #strong[two#footnote[Note.]<fn-1> c] three\n",
+        ),
+        (
+            "# One two[^n]\n\nBody.\n\n[^n]: Note.",
+            "= One two#footnote[Note.]<fn-1>\n",
+        ),
+        (
+            "**Title\\\nsecond** line\n===\n\nBody.",
+            "= #strong[Title\\\nsecond] line\n",
+        ),
+    ] {
+        for look in EVERY_LOOK {
+            let what = format!("{}, {text:?}", look.0);
+            let md = format!("---\ntemplate: {}\nheadings: 2\n---\n\n{text}\n", look.0);
+            let source = source(&md);
+            let (lead, rest) = source.split_once("\n= ").unwrap();
+            let after = rest.split_once("\n\nBody.").unwrap().1;
+            let old = format!("{lead}\n{before}\nBody.{after}");
+            same_pages(
+                &compiled(source.clone(), HashMap::new(), frame_marks),
+                &compiled(old, HashMap::new(), frame_marks),
+                &what,
+            );
+        }
+    }
+}
+
+/// Phase 24's gate (5), the bookmarks. Typst writes a heading's plain text after its own
+/// number. A break is a space there, and the text of a note runs into the title, which is
+/// a known cost. The last is right today, and the one above it has its *1.* back.
+#[test]
+fn the_bookmark_of_a_heading_with_a_note_or_a_break() {
+    for look in EVERY_LOOK {
+        for (text, want) in [
+            ("# One[^n] two\n\n[^n]: Note.", "OneNote. two"),
+            ("Title\nsecond line\n===", "Title second line"),
+            ("Title\\\nsecond line\n===", "Title second line"),
+            ("# 1. One[^n] two\n\n[^n]: Note.", "1. OneNote. two"),
+            ("# 1. One", "1. One"),
+        ] {
+            let md = numbered(look, 1, text);
+            assert_eq!(bookmarks(&md), [want], "{}, {text:?}", look.0);
+        }
+    }
+}
+
+/// The plain text of every heading, which is what the PDF's own bookmarks say.
+fn bookmarks(md: &str) -> Vec<String> {
+    let (joined, sources) = sections::assemble(md, &[]).unwrap();
+    let emitted = emit::emit(&joined, &sources).unwrap();
+    let world = TypstWorld::new(emitted.source, HashMap::new()).unwrap();
+    let Warned { output, .. } = typst::compile(&world);
+    let document = output.unwrap_or_else(|diags| panic!("{}", join(&diags)));
+    typst_pdf::pdf(&document, &PdfOptions::default()).unwrap();
+    let headings = document.introspector().query(&HeadingElem::ELEM.select());
+    headings
+        .iter()
+        .map(|heading| {
+            let heading = heading.to_packed::<HeadingElem>().unwrap();
+            heading.body.plain_text().to_string()
+        })
+        .collect()
 }

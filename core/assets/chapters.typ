@@ -24,13 +24,14 @@
 // The number at the foot of every page but the title page.
 #let folio(n) = align(center, text(size: 10pt, n))
 
-// A title without its notes and its citations. The line at the top of a page sets
-// a chapter's title a second time and the contents page a third, and a footnote or a
-// citation set again is a note printed again and a source cited too early.
+// A title without its notes, its citations and its line breaks. The line at the top of a
+// page sets a chapter's title a second time and the contents page a third, and a footnote
+// or a citation set again is a note printed again and a source cited too early. Both places
+// are one line, and the newline the emitter writes after a break is the space there.
 #let bare(it) = {
   if type(it) != content { return it }
   let kind = it.func()
-  if kind == footnote or kind == cite { return none }
+  if kind in (footnote, cite, linebreak) { return none }
   if it.has("children") { return it.children.map(bare).join() }
   if kind == emph or kind == strong or kind == strike { return kind(bare(it.body)) }
   if kind == link { return bare(it.body) }

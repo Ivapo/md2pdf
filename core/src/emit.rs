@@ -150,13 +150,16 @@ struct AltCapture {
 /// walk's other arms, which rests on a property of the whole file: every write
 /// into a `bufs` frame is an append, except the truncates that spend a record —
 /// the splice below is one, and it updates this record in the same breath — and
-/// two inserts. One is the label an equation's name writes. It is a narrower
+/// three inserts. One is the label an equation's name writes. It is a narrower
 /// exception than it looks: it lands at the end of a *live* [`Equation`] record,
 /// so by liveness nothing but separator newlines stands after it in that frame,
-/// and no offset read afterwards points past it. The other is the `\` that
+/// and no offset read afterwards points past it. Another is the `\` that
 /// [`escape_after`] puts before a full stop already written. That stop is the
 /// last byte of the buffer, and prose no record covers, so nothing points past
-/// it either.
+/// it either. The third is the `#[` a heading's end puts before the heading's
+/// words, with the `\` of a number that begins them. It can move one record, that
+/// of an equation in the same heading, and that record is dead: the `]` the same
+/// arm writes stands after it.
 struct Figure {
     /// How deep the buffer stack was when the call was written.
     depth: usize,
@@ -483,9 +486,16 @@ struct Walk {
     ///
     /// A definition's walk collects these too and is then discarded, so a
     /// heading inside a footnote definition never reaches the document's list
-    /// while its spliced content still typesets one. `md_to_pdf_with_anchors`
-    /// guards that mismatch by count.
+    /// while its spliced content still typesets one. `crate::render` leaves the
+    /// compiled one out before it pairs the two.
     headings: Vec<usize>,
+    /// The heading the walk is inside: where its words begin in their buffer, and
+    /// whether it holds a line break or a note's first reference.
+    ///
+    /// Either of the two would end a Typst heading early, and the heading's end
+    /// writes the words into a content block then. Every other heading is written
+    /// as it always was.
+    heading: Option<(usize, bool)>,
     /// The alt text being flattened out of one image's content.
     alt: Option<AltCapture>,
     /// An image call waiting for the next event to settle its form.
@@ -634,6 +644,7 @@ impl Walk {
             front: Frontmatter::default(),
             images: Vec::new(),
             headings: Vec::new(),
+            heading: None,
             alt: None,
             pending: None,
             figure: None,
@@ -1272,6 +1283,7 @@ fn step(
         front,
         images,
         headings,
+        heading,
         alt,
         pending,
         figure,
@@ -1531,8 +1543,28 @@ fn step(
                 out.push('=');
             }
             out.push(' ');
+            *heading = Some((out.len(), false));
         }
-        Event::End(TagEnd::Heading(_)) => top(bufs).push('\n'),
+        // Typst ends a heading at a line's end and at a label, and the emitter
+        // writes a label after a note's first reference. Nothing inside a content
+        // block ends the heading around it, so the words of a heading that holds
+        // either go into one. It is the whole heading and not the note alone,
+        // because a block around the note does nothing for a line break.
+        Event::End(TagEnd::Heading(_)) => {
+            let out = top(bufs);
+            if let Some((start, true)) = heading.take() {
+                // Straight after `= ` a number and a full stop are text. The block
+                // begins a line, and there they would begin a numbered list.
+                let words = &out[start..];
+                let digits = words.bytes().take_while(u8::is_ascii_digit).count();
+                if digits > 0 && words[digits..].starts_with('.') {
+                    out.insert(start + digits, '\\');
+                }
+                out.insert_str(start, "#[");
+                out.push(']');
+            }
+            out.push('\n');
+        }
 
         Event::Start(Tag::List(start)) => lists.push(ListFrame {
             next: start,
@@ -2005,7 +2037,10 @@ fn step(
                 }
             }
         }
-        Event::SoftBreak => top(bufs).push('\n'),
+        Event::SoftBreak => {
+            hold(heading);
+            top(bufs).push('\n');
+        }
 
         // The function forms, not Typst's own `_…_` and `*…*`. Those
         // delimiters are word-boundary sensitive and CommonMark permits
@@ -2381,6 +2416,7 @@ fn step(
                 None => {
                     let number = notes.numbers.len() + 1;
                     notes.numbers.insert(label.clone(), number);
+                    hold(heading);
 
                     let out = top(bufs);
                     out.push_str("#footnote[");
@@ -2423,6 +2459,7 @@ fn step(
         // one, so the divergence is the author's to be told about.
         Event::HardBreak => {
             refuse_in_keywords(keywords, "hard break", lines.line_of(range.start))?;
+            hold(heading);
             top(bufs).push_str("\\\n");
         }
 
@@ -2438,6 +2475,14 @@ fn step(
     }
 
     Ok(())
+}
+
+/// Say that the open heading, if there is one, holds what would end it early: a
+/// line break, or a note's first reference and the label after it.
+fn hold(heading: &mut Option<(usize, bool)>) {
+    if let Some((_, holds)) = heading {
+        *holds = true;
+    }
 }
 
 /// The buffer the walk is currently writing into.
@@ -2839,7 +2884,15 @@ fn caption_words(names: &mut Names, caption: &Caption, content: &str) -> Result<
                     ),
                 });
             };
-            rest.trim_end()
+            // A hard break before the group is one `\` with nothing after it now, and
+            // it would take the bracket that closes the caption. The author's own `\`
+            // is written as two, so an odd run ends in a break and an even one does
+            // not. Two breaks in a row are two runs, one to a line.
+            let mut kept = rest.trim_end();
+            while (kept.len() - kept.trim_end_matches('\\').len()) % 2 == 1 {
+                kept = kept[..kept.len() - 1].trim_end();
+            }
+            kept
         }
         None => content,
     };
@@ -4045,7 +4098,9 @@ fn typst_string(value: &str) -> String {
 /// One rule depends on position: a `.` that follows only digits since the last
 /// newline opens a Typst enumeration, so it is escaped there and left alone
 /// everywhere else. That case is reachable, because CommonMark does not let an
-/// ordered list whose start number is not `1` interrupt a paragraph.
+/// ordered list whose start number is not `1` interrupt a paragraph. A number
+/// that begins a heading has `= ` before it and is not such a line. Where the
+/// heading becomes a content block it is one, and the heading's end writes the `\`.
 ///
 /// The other rule that depends on position is [`escape_after`]'s, which wraps
 /// this one: what Typst reads straight after a call.
