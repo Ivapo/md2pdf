@@ -42,7 +42,7 @@ covers: >
   compile reports,
   the Typst world and its bundled fonts, the CLI contract, and the fetch the CLI makes when
   asked and the guards it keeps
-max_lines: 1597
+max_lines: 1623
 generated: 2026-09-04
 ---
 
@@ -1194,18 +1194,20 @@ other six names by importing them from the shared file. The shared file also hol
 draws its own.
 
 **What each of the three draws**, over one behaviour. `book` is flush left and bold: a thick line
-over the title, the affiliations and the date at the foot, an opening at the top of the text over
-a line, and the title over a thin line at the top of the other pages. `novel` is centred and
-light: a short grey line under the title, the date at the foot, an opening 2.6cm down with
-*Chapter 1* in small capitals and no line, and the title alone in italics at the top. `thesis`
-sets the title between two lines with everything together, opens a chapter flush right 1.6cm down
-over a line, and puts *Chapter 1* at the left and the title at the right over a thin line at the
-top; a title too long for that line runs on to a second, which begins at the left. `novel` and
-`thesis` set the abstract and the keywords at 85% of the text's width, `book` at all of it. An
-opening is drawn inside its heading, so `show heading: set block(…)` reaches it: the line under a
-chapter's title stands 1.7em below it in `book` and `thesis`, more than either file writes, and
-the space after an opening is added to what the look writes last. A test in
-`core/src/page_tests.rs` holds `novel` and `thesis` to their values, position by position.
+over the title, the date 0.7cm under the authors, the affiliations at the foot under a thin line
+and no line there without them, an opening at the top of the text over a line, and the title over
+a thin line at the top of the other pages. `novel` is centred and light: a short grey line under
+the title, the date 1.1cm under what is above it, an opening 2.6cm down with *Chapter 1* in small
+capitals and no line, and the title alone in italics at the top. `thesis` sets the title between
+two lines with everything together, opens a chapter flush right 1.6cm down over a line, and puts
+*Chapter 1* at the left and the title at the right over a thin line at the top; a title too long
+for that line runs on to a second, which begins at the left. `novel` and `thesis` set the
+abstract and the keywords at 85% of the text's width, `book` at all of it. An opening is drawn
+inside its heading, so `show heading: set block(…)` reaches it: the line under a chapter's title
+stands 1.7em below it in `book` and `thesis`, more than either file writes, and the space after
+an opening is added to what the look writes last. Tests in `core/src/page_tests.rs` hold `novel`
+and `thesis` to their values, position by position, and the title page of all three with each of
+its parts left out.
 
 **What `chaptered` does with a document.** `show heading.where(level: 1)` breaks the page,
 restarts the figure counters under `sectioned` and calls `opening`, in two columns inside a
@@ -1303,12 +1305,33 @@ advance while its own numbering is `none` — every figure reads `Table 0.1` —
 of two set rules over one field wins, so an old line left below silently no-ops the scheme.
 `show heading: it => it.body` reaches the same page and is refused: it leaves
 `show heading: set block(…)` nothing to apply to, and a sectioned document's headings lose
-their spacing. `show heading.where(level: 1):` resets `counter(figure.where(kind: image))`,
-`kind: table` and `kind: raw` — all three, because each kind runs a counter of its own and a
-reset naming one hands the others an advancing prefix with no restart; scoped to level 1,
-because an unscoped rule restarts at a `##` and two tables either side of a subheading both
-read `Table 1.1`. `set figure(numbering: …)` builds `numbering("1.1", counter(heading).get().first(),
-n.pos().first())` under `sectioned` and Typst's own `"1"` under `flat`.
+their spacing. `article` and `press-release` set that same body in a `block`, below. `show
+heading.where(level: 1):` resets `counter(figure.where(kind: image))`, `kind: table` and `kind:
+raw` — all three, because each kind runs a counter of its own and a reset naming one hands the
+others an advancing prefix with no restart; scoped to level 1, because an unscoped rule restarts
+at a `##` and two tables either side of a subheading both read `Table 1.1`. `set
+figure(numbering: …)` builds `numbering("1.1", counter(heading).get().first(), n.pos().first())`
+under `sectioned` and Typst's own `"1"` under `flat`.
+
+**A heading without a number starts at the edge of its text, which is one more rule in `article`
+and `press-release`.** Typst sets 0.3em after a number, and sets it too where the numbering
+answers `none`: every heading past the depth, and every one under `plain` with `figures:
+sectioned`, would stand 3.0 to 4.2pt to the right.
+
+```typst
+show heading: it => {
+  let number = if it.numbering != none { numbering(it.numbering, ..counter(heading).get()) }
+  if number != none { it } else { block(it.body) }
+}
+```
+
+`it.numbering` is `none` in a plain document, and `counter(heading).display()` answers content and
+never `none`, so neither test is spare. The block takes its spacing from `show heading: set
+block(…)` and stays with the text under it by Typst's own rule for headings, and the heading keeps
+its anchor and its bookmark. **The rule stands above the one that restarts the counters**: the
+later rule runs first and must hand the heading on, and below it a section under `plain` restarts
+nothing. The chapter looks need no such rule: `chapters.typ` draws the number of every heading itself,
+for the same reason.
 
 **`headings` is answered by the *same* `set heading(numbering: …)` rule, which is why there
 is one and not two.** Every look carries it whole:
@@ -1328,10 +1351,11 @@ arguments beyond the pattern, so one pattern serves all six levels and no look c
 branch exists only to advance `counter(heading)`, and a real numbering function advances it
 too — so a `figures: sectioned` document under `headings: 2` reads `1 First`,
 `1.1 Background` and `2 Second` beside `Table 1.1`, `Table 1.2` and `Table 2.1`, and
-`[](#tab:one)` reads `Table 1.1`. Under `plain` the rule is exactly the line `figures`
-wrote, measured as byte-identical PDFs across the trees either side of the phase over three
-documents — `figures: sectioned`, `figures: flat`, and no block at all — which come to two
-hashes rather than three, because `flat` is the resolved default.
+`[](#tab:one)` reads `Table 1.1`. Under `plain` the numbering is exactly the line `figures`
+wrote, and where the heading stands is the rule's above. When `headings` arrived that was
+measured as byte-identical PDFs across the trees either side of the phase over three documents —
+`figures: sectioned`, `figures: flat`, and no block at all — which come to two hashes rather than
+three, because `flat` is the resolved default.
 
 **Only the third takes `equations`' ternary-in-argument shape — the bibliography's `set`
 under `citations` is its fourth taker — and the difference is the rule kind rather than a
@@ -1395,13 +1419,13 @@ why `core` writes no separator at all. **No label is a `heading`**, on
 the reference list's own reasoning: one heading more than the markdown wrote withdraws every
 anchor `core/src/lib.rs:anchors_from` reports, and would take a section number under
 `headings` and restart every figure counter under `figures: sectioned`. All seven `show`
-rules reach Typst
-elements the way every look already reaches `raw` and `table.cell`, so the contract stays at
-seven. **The first four are kind-agnostic in every look**, which is what styled and numbered
-a captioned table, a captioned listing and a group the day the emitter first emitted one,
-with no look edit at all. **The fifth and sixth are the only `.where(kind: …)` *rules* in
-any look** — `figures`' counter reset names all three kinds, but through
-`counter(figure.where(kind: …))`, which is a selector rather than a rule.
+rules, and the one on a heading without a number in two looks, reach Typst elements the way every
+look already reaches `raw` and `table.cell`, so the contract stays at seven. **The first four are
+kind-agnostic in every look**, which is what styled and numbered a captioned table, a captioned
+listing and a group the day the emitter first emitted one, with no look edit at all. **The fifth
+and sixth are the only `.where(kind: …)` *rules* in any look** — `figures`' counter reset names
+all three kinds, but through `counter(figure.where(kind: …))`, which is a selector rather than a
+rule.
 
 **Where a listing sits is three rules together and none is redundant.** `figure` centres its
 body, which an image and a table want and code cannot have, so a captioned listing would
@@ -1431,7 +1455,9 @@ not optional either: the emitter writes `title: none`, so without it the list ru
 from the last paragraph unlabelled. Every look draws "References" and none draws a `heading` —
 a heading here is exactly what `title: none` exists to prevent. Each sets it to its own rhythm:
 the article at 1.2em with its heading's spacing, the press release at 12pt and further from the
-text, the chapter looks as an opening of their own with no label, on a new page. A fourth needle, `show
+text, the chapter looks as an opening of their own with no label, on a new page. In the article and
+the press release the label's block is `sticky`, as Typst's own headings are, so it goes to the next
+column or page where no line of its list has room under it. A fourth needle, `show
 bibliography`, holds that each look answers the question; that the label is not a heading is
 held by `a_bibliography_withdraws_no_heading_anchor` instead, which compiles a one-heading
 document under each look and asserts exactly one anchor comes back — stronger than any needle

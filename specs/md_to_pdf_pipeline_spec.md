@@ -130,7 +130,7 @@ phases:
     by: null
   - name: "Phase 25 — the date, the reference list's name and a heading without a number"
     reviewed: 2026-12-31
-    shipped: null
+    shipped: 2027-01-02
     cut: null
     by: null
   - name: "Phase 26 — the text of every note prints"

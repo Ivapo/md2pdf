@@ -2,6 +2,42 @@
 
 Append-only. One heading per round, newest first.
 
+### Implementation note — Phase 25 — 2027-01-02 — the gate held and the three predictions with it, and the time was missed
+
+**The gate.** Cases (1) to (4) are 26 tests in `core/src/page_tests.rs`, with the three rows of `drawn_by_novel` beside them: case (1)
+is one test for each look and one for the long title page, case (2) one for each look and column count and one for the long list, case
+(3) one for each of the five looks and five more, case (4) three for each look and one for the two baselines. Case (4) sets Phase 24's
+own documents: that phase's tests and these call the same functions, which hold the 63, 6 and 44 titles that phase set, and the
+expected values of its tests are as they were.
+
+**Could they fail?** With the new tests on the looks of `7b3247d`, 17 fail and nine pass. What fails is what moved and nothing else: the
+title pages with a date in `book` and `novel`, eight each, and the long one; 28 of the 64 documents of case (2), the second *N* of each
+pair; every heading without a number, 30 of the 48 in each look, and all of case (4)'s documents by their edge and by nothing else. What
+passes is what the phase calls *as today*: `thesis`, every title page without a date, the three looks in chapters, the long list, the
+heading at the foot, the tables, the anchors, the bookmarks, and the two baselines. Every such literal was read from the build of
+`7b3247d`.
+
+**Case (5), measured**, the build of `7b3247d` against this phase's, in two trees with a target directory each. Of the 173 runs, 142
+PDFs and 31 refusals on each side, every source and every refusal is equal, 161 runs are equal and twelve change: the twelve of
+prediction 2, each in the marks it names and in no other, with the same number of pages. Of the 1,216 documents 48 change, at the *N* the
+case names in all four mixes, and the others are the same bytes. *References* stands alone in 48 before and in none after. `git diff`
+names the four looks and `page_tests.rs`.
+
+**The predictions.** With the new looks and the old tests one test of 417 fails, `novel_and_thesis_are_drawn_to_the_values`. Every
+value of the title-page table, and the three of the long document, is the page's to 0.01pt.
+
+**The wrong fixes**, as 17 sets of looks for the fourteen rows, which one build reads from a folder: the distance in each of the two looks,
+`sticky` in either look alone, and the block that cannot break beside the list that is sticky. **All fail, each in the case and at the
+rows the table names.** Three are held by one test alone: the thin line for a date alone by case (1) in `book`, the rule below the one that
+restarts the counters by *Table 2.3*, and the block that is not sticky by the three *N* of the heading at the foot.
+
+**The rules are the phase's** as it writes them out. What was added to the prototype is comments.
+
+**The time.** The suite is 443 passed, none failed and one ignored, where it was 417. On a busy machine, one run after the other, the
+library's 126 old tests took 89 seconds and all 152 took 110; the 126 alone took 48 that morning, when it was calm. The phase's estimate,
+nine seconds for its own documents and Phase 24's together, was missed: 21 here, on that busy machine, and about 28 for Phase 24 by its
+own note.
+
 ### Implementation note — Phase 24 — 2027-01-02 — the gate held, and every prediction with it
 
 **The gate.** Cases (1) to (5) are 26 tests in `core/src/page_tests.rs`. Cases (1), (2) and (4) are one test for each look, so that
